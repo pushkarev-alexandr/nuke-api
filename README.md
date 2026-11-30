@@ -4,6 +4,36 @@ Debug compositing scripts in Python 3.10 or later without installing Foundry Nuk
 
 ## Installation
 
+### From GitHub
+
+Activate your project's virtual environment and make sure Git is on your PATH. To install from the `main` branch, run:
+
+```powershell
+python -m pip install "nuke-api @ git+https://github.com/pushkarev-alexandr/nuke-api.git@main"
+```
+
+For PySide6 widgets and dialogs, use the GUI extra:
+
+```powershell
+python -m pip install "nuke-api[gui] @ git+https://github.com/pushkarev-alexandr/nuke-api.git@main"
+```
+
+Verify both imports and print the selected Nuke version:
+
+```powershell
+python -c "import nuke, nukescripts; print(nuke.NUKE_VERSION_STRING)"
+```
+
+To use the same revision across machines, pin a commit in your project's `requirements-dev.txt`:
+
+```text
+nuke-api @ git+https://github.com/pushkarev-alexandr/nuke-api.git@8298cd0a91fc6bc31408b04b4c820ab9f9865273
+```
+
+Install the pinned dependencies with `python -m pip install -r requirements-dev.txt`.
+
+### From a local checkout
+
 Install the library in your project's virtual environment using the path to this repository. If the two project directories are siblings, you can use either command below.
 
 ```powershell
