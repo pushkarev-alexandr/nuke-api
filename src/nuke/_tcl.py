@@ -1,0 +1,143 @@
+"""A headless Tcl interpreter with commands bound to the Python DAG."""
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import TYPE_CHECKING
+
+from . import _graph as graph
+from ._knobs import EvalString_Knob, File_Knob, Knob
+
+if TYPE_CHECKING:
+    from tkinter import Tk
+
+
+def _handle(node: graph.Node | None) -> str:
+    return f"node{id(node):x}" if node is not None else "0"
+
+
+def _node(name: str) -> graph.Node:
+    found = graph.toNode(name)
+    if found is not None:
+        return found
+    if name.startswith("node"):
+        for node in [graph.root(), *graph.allNodes()]:
+            if _handle(node) == name:
+                return node
+    raise ValueError(f'Nothing is named "{name}"')
+
+
+def _knob(path: str) -> Knob:
+    node_name, _, key = path.rpartition(".")
+    if node_name:
+        found = _node(node_name).knob(key)
+        if found is not None:
+            return found
+    raise ValueError(f'Nothing is named "{path}"')
+
+
+def _value(path: str, default: str | None = None) -> str:
+    try:
+        knob = _knob(path)
+    except ValueError:
+        if default is not None:
+            return default
+        raise
+    if isinstance(knob, File_Knob):
+        return knob._evaluate_at(graph.frame())
+    return knob.evaluate() if isinstance(knob, EvalString_Knob) else knob.toScript()
+
+
+def _read_write(path: str, text: str | None = None) -> str:
+    knob = _knob(path)
+    if text is None:
+        return knob.toScript()
+    knob.fromScript(text)
+    return ""
+
+
+def _exists(path: str) -> str:
+    try:
+        _node(path)
+    except ValueError:
+        try:
+            _knob(path)
+        except ValueError:
+            return "0"
+    return "1"
+
+
+def _input(name: str, index: str, source: str | None = None) -> str:
+    node = _node(name)
+    if source is None:
+        return _handle(node.input(int(index)))
+    node.setInput(int(index), None if source == "0" else _node(source))
+    return ""
+
+
+def _nodes(group: str = "root") -> str:
+    if _node(group) is not graph.root():
+        raise ValueError(f"{group} is not a group")
+    return " ".join(map(_handle, graph.allNodes()))
+
+
+def _selected_nodes() -> str:
+    selected = graph.selectedNodes()
+    if not selected:
+        raise ValueError("No nodes selected")
+    return " ".join(map(_handle, selected))
+
+
+def _frame(value: str | None = None) -> str:
+    if value is None:
+        return str(graph.frame())
+    graph.frame(int(value))
+    return ""
+
+
+@lru_cache(maxsize=1)
+def _interpreter() -> Tk:
+    try:
+        from tkinter import Tcl
+    except ImportError as exc:
+        raise RuntimeError("Tcl support requires Python with tkinter (Tcl/Tk)") from exc
+    interp = Tcl()
+    interp.tk.wantobjects(False)
+    commands = {
+        "knob": _read_write, "value": _value, "exists": _exists, "input": _input,
+        "class": lambda name: _node(name).Class(), "node": lambda name: _handle(_node(name)),
+        "full_name": lambda name: _node(name).fullName(), "nodes": _nodes,
+        "selected_node": lambda: _handle(graph.selectedNode()),
+        "selected_nodes": _selected_nodes, "frame": _frame,
+    }
+
+    def wrap(command):
+        def invoke(*args: str):
+            try:
+                return command(*args)
+            except (ValueError, TypeError, RuntimeError, IndexError, NameError) as exc:
+                # A bare Python exception crossing _tkinter loses its message.
+                return interp.tk.call("error", str(exc))
+        return invoke
+
+    for name, command in commands.items():
+        interp.tk.createcommand(name, wrap(command))
+    return interp
+
+
+def split_list(text: str) -> tuple[str, ...]:
+    interp = _interpreter()
+    from tkinter import TclError
+    try:
+        return interp.tk.splitlist(text)
+    except TclError as exc:
+        raise RuntimeError(str(exc)) from None
+
+
+def tcl(s: str, *args: str) -> str | None:
+    interp = _interpreter()
+    from tkinter import TclError
+    try:
+        result = interp.tk.call(s, *args) if args else interp.tk.eval(s)
+    except TclError as exc:
+        raise RuntimeError(str(exc)) from None
+    return result or None

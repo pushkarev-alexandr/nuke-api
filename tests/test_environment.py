@@ -1,0 +1,107 @@
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import textwrap
+import unittest
+from pathlib import Path
+
+
+def run_python(script, *, version="17.1v3", mode="terminal"):
+    env = dict(os.environ, NUKE_API_VERSION=version, NUKE_API_MODE=mode, QT_QPA_PLATFORM="offscreen")
+    return subprocess.run([sys.executable, "-c", textwrap.dedent(script)], env=env,
+                          text=True, capture_output=True, timeout=30)
+
+
+class EnvironmentTests(unittest.TestCase):
+    def test_import_nukescripts_first_and_freeze_version(self):
+        script = """
+            import hashlib, os, sys
+            import nukescripts
+            os.environ["NUKE_API_VERSION"] = "unsupported"
+            import nuke
+            assert nuke.GUI is nuke.env["gui"] is False
+            assert not any(m.startswith(("PySide", "shiboken")) for m in sys.modules)
+            assert "tkinter" not in sys.modules
+            assert nuke.NUKE_VERSION_MAJOR == nuke.env["NukeVersionMajor"]
+            assert nuke.NUKE_VERSION_MINOR == nuke.env["NukeVersionMinor"]
+            assert nuke.NUKE_VERSION_RELEASE == nuke.env["NukeVersionRelease"]
+            menu = nuke.nodes.Read()["colorspace"].values()
+            print(nuke.NUKE_VERSION_STRING, hashlib.sha256("\\n".join(menu).encode()).hexdigest())
+            try:
+                nuke.getInput("Title")
+            except RuntimeError:
+                pass
+            else:
+                raise AssertionError("dialog available in terminal mode")
+        """
+        menus = json.loads(Path(__file__).with_name("color_digests.json").read_text())
+        for version in ("15.1v10", "16.0v7", "17.0v5", "17.1v3"):
+            with self.subTest(version=version):
+                result = run_python(script, version=version)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), version + " " + menus[version[:2]]["initial"])
+
+    def test_invalid_configuration(self):
+        for version, mode, setting in [("99", "terminal", "NUKE_API_VERSION"),
+                                       ("15.2v5", "terminal", "NUKE_API_VERSION"),
+                                       ("15.1vX", "terminal", "NUKE_API_VERSION"),
+                                       ("16.0", "render", "NUKE_API_MODE")]:
+            with self.subTest(setting=setting):
+                result = run_python("import nukescripts", version=version, mode=mode)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(setting, result.stderr)
+
+    def test_untested_build_uses_same_branch_profile(self):
+        script = """
+            import warnings
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always", RuntimeWarning)
+                import nukescripts, nuke
+            print(nuke.NUKE_VERSION_STRING, nuke.env["NukeVersionRelease"])
+            print(nuke.root()["OCIO_config"].values(), nuke.nodes.Read()["colorspace"].values())
+            print([str(w.message) for w in caught if issubclass(w.category, RuntimeWarning)])
+        """
+        reference = run_python(script, version="15.1v10")
+        result = run_python(script, version="15.1v5")
+        self.assertEqual(reference.returncode, 0, reference.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        reported, menus, warning = result.stdout.splitlines()
+        self.assertEqual(reported, "15.1v5 5")
+        self.assertEqual(menus, reference.stdout.splitlines()[1])
+        self.assertEqual(reference.stdout.splitlines()[2], "[]")
+        self.assertEqual(warning.count("15.1v5"), 1)
+        self.assertIn("tested on Nuke 15.1v10", warning)
+
+    @unittest.skipUnless(importlib.util.find_spec("PySide6"), "requires nuke-api[gui]")
+    def test_gui_ownership_and_modal_dialog(self):
+        script = """
+            import nuke, nukescripts
+            from PySide6.QtCore import QTimer
+            from PySide6.QtWidgets import QApplication, QDialog, QInputDialog
+            app = QApplication.instance()
+            assert app is not None and nuke.GUI is nuke.env["gui"] is True
+            assert not app.topLevelWidgets()
+            class ToolDialog(QDialog):
+                pass
+            dialog = ToolDialog()
+            QTimer.singleShot(0, dialog.accept)
+            assert dialog.exec() == QDialog.DialogCode.Accepted
+            def enter_text():
+                widget = app.activeModalWidget()
+                assert isinstance(widget, QInputDialog)
+                widget.setTextValue("approved")
+                widget.accept()
+            QTimer.singleShot(0, enter_text)
+            assert nuke.getInput("Description", "draft") == "approved"
+        """
+        for existing in (False, True):
+            with self.subTest(existing=existing):
+                setup = ""
+                check = ""
+                if existing:
+                    setup = "from PySide6.QtWidgets import QApplication\noriginal = QApplication([])\n"
+                    check = "\nassert original is app"
+                result = run_python(setup + textwrap.dedent(script) + check, mode="GUI")
+                self.assertEqual(result.returncode, 0, result.stderr)

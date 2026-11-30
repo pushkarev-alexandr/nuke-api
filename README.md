@@ -1,0 +1,148 @@
+# nuke-api
+
+Debug compositing scripts in Python 3.10 or later without installing Foundry Nuke. Your scripts use the familiar `import nuke` and `import nukescripts` statements. The node graph and knob values live in memory for the duration of the process.
+
+## Installation
+
+Install the library in your project's virtual environment using the path to this repository. If the two project directories are siblings, you can use either command below.
+
+```powershell
+python -m pip install ../nuke-api
+# Include PySide6 for debugging widgets and dialogs
+python -m pip install "../nuke-api[gui]"
+```
+
+If you use uv, `uv add --dev ../nuke-api` records the local development dependency in `pyproject.toml`. Use `python -m pip install -e ../nuke-api` when editing the library alongside your scripts. Keep the dependency in your debugging environment. Inside Foundry Nuke, the same scripts import Nuke's own modules.
+
+`nuke.tcl()`, Tcl substitutions, and `createNode()` calls with a nonempty knob argument string require a Python installation with `tkinter`. The Windows Python installer lists this component as **tcl/tk and IDLE**. On Linux, your distribution may package it separately. The Tcl interpreter runs without a display.
+
+## Version and mode
+
+| Environment variable | Tested profiles or available modes | Default |
+| --- | --- | --- |
+| `NUKE_API_VERSION` | `15.1v10`, `16.0v7`, `17.0v5`, `17.1v3` | `17.1v3` |
+| `NUKE_API_MODE` | `terminal`, `GUI` | `terminal` |
+
+Set both variables before the first import of `nuke` or `nukescripts`. You can request another build from the same major and minor release. For example, with `NUKE_API_VERSION=15.1v5`, the script sees `nuke.NUKE_VERSION_STRING == "15.1v5"` and `nuke.NUKE_VERSION_RELEASE == 5`. The library loads the profile tested on 15.1v10 and issues a `RuntimeWarning` naming both builds. Requesting a release with no tested profile raises `ValueError` at import.
+
+A major version or a major.minor version selects the newest matching profile. For example, `15.1` selects `15.1v10`, `17.0` selects `17.0v5`, and `17` selects `17.1v3`. To compare versions, run each profile in a separate process.
+
+In a test, set the environment before importing the script under test.
+
+```python
+import os
+
+os.environ["NUKE_API_VERSION"] = "16.0v7"
+os.environ["NUKE_API_MODE"] = "terminal"
+
+import nuke
+
+assert nuke.NUKE_VERSION_MAJOR == 16
+assert nuke.NUKE_VERSION_STRING == "16.0v7"
+assert nuke.GUI is nuke.env["gui"] is False
+```
+
+## Debugging in VS Code
+
+Select the Python interpreter from the environment where you installed the library. Add the following configuration to `.vscode/launch.json` in the project that contains your script. Open the script, set a breakpoint after the Blur node is created, and press **F5**.
+
+```json
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug Nuke script",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${file}",
+      "console": "integratedTerminal",
+      "env": {
+        "NUKE_API_VERSION": "17.1v3",
+        "NUKE_API_MODE": "terminal"
+      }
+    }
+  ]
+}
+```
+
+This example builds a Read → Blur → Write chain in an empty graph.
+
+```python
+import nuke
+import nukescripts
+
+read = nuke.nodes.Read(name="Plate")
+read["file"].fromUserText("shots/010/plate.####.exr 1001-1050")
+blur = nuke.nodes.Blur(inputs=[read], size=4)
+write = nuke.nodes.Write(inputs=[blur])
+write["file"].setValue("renders/010/soft.%04d.exr")
+
+nuke.tcl("knob", blur.name() + ".size", "8")
+assert blur["size"].value() == 8.0
+assert nuke.toNode("Plate") == read
+assert write.input(0) == blur
+assert read.knob("file").value() == "shots/010/plate.%04d.exr"
+print(read["colorspace"].values())
+print(nukescripts.findNextNodeName("Write"))
+```
+
+To run the script with your footage, replace the example input path with the path to your sequence. At a breakpoint, inspect `read`, evaluate `nuke.root().nodes()`, or change knob values in the Debug Console. For Read and Write nodes, Pylance recognizes both `node["file"]` and `node.knob("file")` as `nuke.File_Knob` and offers completions for `fromUserText()`, `evaluate()`, and `setValue()`.
+
+## Project colorspaces
+
+Configure the Root node before creating Read or Write nodes. In this example, index `0` selects the first built-in OCIO configuration for the chosen Nuke version. To select by name, use the identifier before the first tab in the menu entry.
+
+```python
+import nuke
+
+project = nuke.root()
+print(project["OCIO_config"].values())
+project["colorManagement"].setValue("OCIO")
+project["OCIO_config"].setValue(0)
+read = nuke.nodes.Read()
+print(project["OCIO_config"].value())
+print(read["colorspace"].values())
+```
+
+Each profile preserves its Nuke build's menu order, role names, labels, and aliases. After a configuration change, new Read and Write nodes use the updated project menu. In the tested terminal workflow, existing nodes retain their original menus. This release covers built-in configurations. Loading custom `.ocio` files and applying color transforms are outside its scope.
+
+## PySide6
+
+For Nuke 16 and 17 profiles, install the `[gui]` extra and set `NUKE_API_MODE=GUI`. Importing the library on the main thread reuses an existing `QApplication` or creates one if needed. Your code controls when windows appear and when the event loop runs.
+
+```python
+import nuke
+
+if nuke.GUI:
+    from PySide6.QtWidgets import QDialog, QLabel, QVBoxLayout
+
+    class ShotDialog(QDialog):
+        def __init__(self):
+            super().__init__()
+            self.setWindowTitle("Shot")
+            QVBoxLayout(self).addWidget(QLabel("010"))
+
+    dialog = ShotDialog()
+    dialog.exec()
+```
+
+GUI mode also provides `nuke.message()`, `nuke.ask()`, and `nuke.getInput()`. In `terminal` mode, `message()` prints its argument, interactive dialogs raise an error, and importing the library and working with the graph require no Qt installation. The 15.1 profile supports GUI flags and graph operations. PySide2 integration is outside the scope of this release.
+
+## Verified behavior
+
+| Area | Behavior checked |
+| --- | --- |
+| Graph | `root()`, Read, Blur, and Write creation, explicit input connections, chains and branches, disconnection, cycle prevention, and lookup after renaming |
+| Selection | `nodes.*` preserves the current selection. `createNode()` selects the new node and connects it to the selected source when the new node accepts an input. Inserting a node also reconnects the source's downstream nodes. |
+| Knobs | Lookup by key and through `knob()`, paths containing spaces, `####` and `%04d` sequence patterns, frame ranges, scalar and two-component Blur sizes, and user-defined string knobs |
+| OCIO | Root, Read, and Write menus for each built-in configuration. Tests compare checksums of the complete menus against those captured from Nuke. |
+| Tcl | Graph commands include `knob`, `value`, `input`, `exists`, `class`, `node`, `nodes`, `full_name`, `selected_node`, `selected_nodes`, and `frame`. Tcl handles variables, lists, expressions, and substitutions. |
+| nukescripts | `replaceHashes`, `findNextNodeName`, `clear_selection_recursive` |
+
+In the tested terminal workflow for 15.1, 16.0, and 17.0, `File_Knob.evaluate()` uses the frame at which the node was created, even after the current frame changes. The Tcl `value` command uses the current frame. In 17.1v3, both calls use the current frame.
+
+The same comparison tests ran on Windows in Foundry Nuke **15.1v10, 16.0v7, 17.0v5, and 17.1v3** with `-t --safe`. Separate GUI tests run in standard Python with PySide6 and cover reuse of an existing application. To test the installed package, run `python -m unittest discover -s tests -v` from the repository root. To repeat the comparison in Foundry Nuke, run the Nuke executable with `-t --safe tests/test_parity.py`. [Comparison tests](tests/test_parity.py)
+
+Public API names and method behavior were checked against the Foundry reference. [Python API index](https://learn.foundry.com/nuke/developers/70/pythonreference/identifier-index.html) · [Node methods](https://learn.foundry.com/nuke/developers/70/pythonreference/nuke.Node-class.html)
+
+This release focuses on debugging script logic in the root graph. Rendering, pixel and metadata access, `.nk` file I/O, knob animation, and the DAG user interface are outside its scope.

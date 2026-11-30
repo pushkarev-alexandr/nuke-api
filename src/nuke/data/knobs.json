@@ -1,0 +1,285 @@
+{
+  "Root": {
+    "name": {
+      "type": "File_Knob",
+      "label": "",
+      "default": ""
+    },
+    "label": {
+      "type": "Multiline_Eval_String_Knob",
+      "label": "comment",
+      "default": ""
+    },
+    "first_frame": {
+      "type": "Array_Knob",
+      "label": "frame range",
+      "default": 1.0
+    },
+    "last_frame": {
+      "type": "Array_Knob",
+      "label": "",
+      "default": 100.0
+    },
+    "fps": {
+      "type": "Array_Knob",
+      "label": "fps",
+      "default": 24.0
+    },
+    "colorManagement": {
+      "type": "Enumeration_Knob",
+      "label": "color management",
+      "default": "Nuke",
+      "values": [
+        "Nuke",
+        "OCIO"
+      ]
+    },
+    "OCIO_config": {
+      "type": "Enumeration_Knob",
+      "label": "OCIO config",
+      "default": "nuke-default"
+    },
+    "customOCIOConfigPath": {
+      "type": "File_Knob",
+      "label": "custom OCIO config",
+      "default": ""
+    }
+  },
+  "Read": {
+    "name": {
+      "type": "String_Knob",
+      "label": "",
+      "default": "Read1"
+    },
+    "selected": {
+      "type": "Boolean_Knob",
+      "label": "",
+      "default": false
+    },
+    "label": {
+      "type": "Multiline_Eval_String_Knob",
+      "label": "Label",
+      "default": ""
+    },
+    "disable": {
+      "type": "Disable_Knob",
+      "label": "Disable",
+      "default": false
+    },
+    "file": {
+      "type": "File_Knob",
+      "label": "File",
+      "default": ""
+    },
+    "colorspace": {
+      "type": "Enumeration_Knob",
+      "label": "Input Transform",
+      "default": "default"
+    },
+    "raw": {
+      "type": "Boolean_Knob",
+      "label": "Raw Data",
+      "default": false
+    },
+    "first": {
+      "type": "Int_Knob",
+      "label": "Frame Range",
+      "default": 1
+    },
+    "last": {
+      "type": "Int_Knob",
+      "label": "",
+      "default": 1
+    },
+    "origfirst": {
+      "type": "Int_Knob",
+      "label": "Original Range",
+      "default": 1
+    },
+    "origlast": {
+      "type": "Int_Knob",
+      "label": "",
+      "default": 1
+    },
+    "file_type": {
+      "type": "Enumeration_Knob",
+      "label": "File Type",
+      "default": " ",
+      "values": [
+        " ",
+        "abc",
+        "abcScene",
+        "arri",
+        "arx",
+        "avi",
+        "braw",
+        "cin",
+        "crw",
+        "dng",
+        "dpx",
+        "exr",
+        "fbx",
+        "fbxScene",
+        "fpi",
+        "gif",
+        "hdr",
+        "iff",
+        "jpeg",
+        "mov",
+        "mxf",
+        "nk",
+        "nkc",
+        "obj",
+        "pic",
+        "png",
+        "psd",
+        "r3d",
+        "rla",
+        "sgi",
+        "slrUsdPrimvar",
+        "targa",
+        "tiff",
+        "timelineDiskCache",
+        "Unreal",
+        "usd",
+        "usdScene",
+        "xpm",
+        "yuv"
+      ]
+    }
+  },
+  "Blur": {
+    "name": {
+      "type": "String_Knob",
+      "label": "",
+      "default": "Blur1"
+    },
+    "selected": {
+      "type": "Boolean_Knob",
+      "label": "",
+      "default": false
+    },
+    "label": {
+      "type": "Multiline_Eval_String_Knob",
+      "label": "Label",
+      "default": ""
+    },
+    "disable": {
+      "type": "Disable_Knob",
+      "label": "Disable",
+      "default": false
+    },
+    "size": {
+      "type": "WH_Knob",
+      "label": "",
+      "default": 0.0
+    },
+    "filter": {
+      "type": "Enumeration_Knob",
+      "label": "",
+      "default": "gaussian",
+      "values": [
+        "box",
+        "triangle",
+        "quadratic",
+        "gaussian"
+      ]
+    },
+    "quality": {
+      "type": "Array_Knob",
+      "label": "",
+      "default": 15.0
+    },
+    "channels": {
+      "type": "ChannelMask_Knob",
+      "label": "",
+      "default": "all"
+    },
+    "mix": {
+      "type": "Array_Knob",
+      "label": "",
+      "default": 1.0
+    }
+  },
+  "Write": {
+    "name": {
+      "type": "String_Knob",
+      "label": "",
+      "default": "Write1"
+    },
+    "selected": {
+      "type": "Boolean_Knob",
+      "label": "",
+      "default": false
+    },
+    "label": {
+      "type": "Multiline_Eval_String_Knob",
+      "label": "Label",
+      "default": ""
+    },
+    "disable": {
+      "type": "Disable_Knob",
+      "label": "Disable",
+      "default": false
+    },
+    "file": {
+      "type": "File_Knob",
+      "label": "",
+      "default": ""
+    },
+    "colorspace": {
+      "type": "Enumeration_Knob",
+      "label": "output transform",
+      "default": "default"
+    },
+    "raw": {
+      "type": "Boolean_Knob",
+      "label": "raw data",
+      "default": false
+    },
+    "first": {
+      "type": "Array_Knob",
+      "label": "frame range",
+      "default": 1.0
+    },
+    "last": {
+      "type": "Array_Knob",
+      "label": "",
+      "default": 1.0
+    },
+    "channels": {
+      "type": "ChannelMask_Knob",
+      "label": "",
+      "default": "rgb"
+    },
+    "file_type": {
+      "type": "Enumeration_Knob",
+      "label": "file type",
+      "default": " ",
+      "values": [
+        " ",
+        "cin",
+        "dpx",
+        "exr",
+        "gif",
+        "hdr",
+        "jpeg",
+        "mov\t\t\tffmpeg",
+        "mxf",
+        "null",
+        "pic",
+        "png",
+        "sgi",
+        "targa",
+        "tiff",
+        "xpm",
+        "yuv"
+      ]
+    },
+    "use_limit": {
+      "type": "Boolean_Knob",
+      "label": "limit to range",
+      "default": false
+    }
+  }
+}

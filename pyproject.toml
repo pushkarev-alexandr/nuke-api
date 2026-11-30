@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nuke-api"
+version = "0.1.1"
+description = "An importable subset of the Foundry Nuke scripting API for offline debugging."
+readme = "README.md"
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+gui = ["PySide6>=6.5,<7"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+nuke = ["py.typed", "*.pyi", "data/*.json"]
+nukescripts = ["py.typed"]

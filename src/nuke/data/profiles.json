@@ -1,0 +1,143 @@
+{
+  "17.1v3": {
+    "live_file_frame": true,
+    "colors": "ocio-17.json",
+    "overrides": {}
+  },
+  "17.0v5": {
+    "live_file_frame": false,
+    "colors": "ocio-17.json",
+    "overrides": {}
+  },
+  "16.0v7": {
+    "live_file_frame": false,
+    "colors": "ocio-15-16.json",
+    "overrides": {
+      "Read": {
+        "file_type": {
+          "type": "Enumeration_Knob",
+          "label": "File Type",
+          "default": " ",
+          "values": [
+            " ",
+            "abc",
+            "abcScene",
+            "arri7",
+            "arx",
+            "avi",
+            "braw",
+            "cin",
+            "crw",
+            "dng",
+            "dpx",
+            "exr",
+            "fbx",
+            "fbxScene",
+            "fpi",
+            "gif",
+            "hdr",
+            "iff",
+            "jpeg",
+            "mov",
+            "mxf",
+            "nk",
+            "nkc",
+            "obj",
+            "pic",
+            "png",
+            "psd",
+            "r3d",
+            "rla",
+            "sgi",
+            "slrUsdPrimvar",
+            "targa",
+            "tiff",
+            "Unreal",
+            "usd",
+            "usdScene",
+            "xpm",
+            "yuv"
+          ]
+        }
+      }
+    }
+  },
+  "15.1v10": {
+    "live_file_frame": false,
+    "colors": "ocio-15-16.json",
+    "overrides": {
+      "Read": {
+        "file_type": {
+          "type": "Enumeration_Knob",
+          "label": "File Type",
+          "default": " ",
+          "values": [
+            " ",
+            "abc",
+            "abcScene",
+            "arri7",
+            "arx",
+            "avi",
+            "braw",
+            "cin",
+            "crw",
+            "dng",
+            "dpx",
+            "exr",
+            "fbx",
+            "fbxScene",
+            "fpi",
+            "gif",
+            "hdr",
+            "iff",
+            "jpeg",
+            "mov",
+            "mxf",
+            "nk",
+            "nkc",
+            "obj",
+            "pic",
+            "png",
+            "psd",
+            "r3d",
+            "rla",
+            "sgi",
+            "slrUsdPrimvar",
+            "targa",
+            "tiff",
+            "Unreal",
+            "usd",
+            "usdScene",
+            "xpm",
+            "yuv"
+          ]
+        }
+      },
+      "Write": {
+        "file_type": {
+          "type": "Enumeration_Knob",
+          "label": "file type",
+          "default": " ",
+          "values": [
+            " ",
+            "cin",
+            "dpx",
+            "exr",
+            "hdr",
+            "jpeg",
+            "mov\t\t\tffmpeg",
+            "mxf",
+            "null",
+            "pic",
+            "png",
+            "sgi",
+            "targa",
+            "tiff",
+            "xpm",
+            "yuv"
+          ]
+        }
+      }
+    }
+  }
+}

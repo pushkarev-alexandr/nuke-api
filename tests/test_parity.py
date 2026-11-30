@@ -1,0 +1,134 @@
+"""The same assertions run under stock Nuke -t and the installed wheel."""
+import hashlib
+import json
+import unittest
+from pathlib import Path
+
+import nuke
+import nukescripts
+
+
+def menu_digest(items):
+    return hashlib.sha256("\n".join(items).encode("utf-8")).hexdigest()
+
+
+class ReferenceBehavior(unittest.TestCase):
+    def setUp(self):
+        nuke.scriptClear()
+
+    def test_node_creation_and_insertion(self):
+        read = nuke.createNode("Read", "name Plate", False)
+        blur = nuke.nodes.Blur()
+        self.assertIsNone(blur.input(0))
+        self.assertEqual(nuke.selectedNodes(), [read])
+        self.assertTrue(blur.setInput(0, read))
+        write = nuke.nodes.Write(inputs=[read])
+        inserted = nuke.createNode("Blur", 'label "soft focus" size {2 3}', False)
+        self.assertEqual(inserted.input(0), read)
+        self.assertEqual(write.input(0), inserted)
+        self.assertEqual(blur.input(0), inserted)
+        self.assertEqual(inserted["size"].value(), [2.0, 3.0])
+        self.assertEqual(inserted["label"].value(), "soft focus")
+        self.assertEqual(nuke.selectedNodes(), [inserted])
+        read.setSelected(True)
+        self.assertEqual(nuke.selectedNode(), read)
+        self.assertEqual(nuke.root().nodes(), [read, blur, write, inserted])
+        self.assertEqual(nuke.allNodes("Blur"), [inserted, blur])
+        self.assertFalse(read.setInput(0, write))
+        self.assertTrue(write.setInput(0, None))
+        self.assertEqual(write.inputs(), 0)
+        read.setName("Source")
+        self.assertIsNone(nuke.toNode("Plate"))
+        self.assertEqual(nuke.toNode("root.Source"), read)
+        self.assertEqual(read.knob("file"), read["file"])
+        self.assertIsInstance(read["file"], nuke.File_Knob)
+        self.assertIsNone(read.knob("absent"))
+        with self.assertRaises(NameError):
+            read["absent"]
+
+    def test_sequence_and_tcl(self):
+        nuke.frame(12)
+        read = nuke.nodes.Read()
+        filename = read["file"]
+        filename.fromUserText("missing plates/shot.####.exr 1001-1012")
+        self.assertEqual(filename.value(), "missing plates/shot.%04d.exr")
+        self.assertEqual([read[k].value() for k in ("first", "last", "origfirst", "origlast")],
+                         [1001, 1012, 1001, 1012])
+        nuke.frame(1003)
+        file_frame = "1003" if (nuke.NUKE_VERSION_MAJOR, nuke.NUKE_VERSION_MINOR) == (17, 1) else "0012"
+        self.assertEqual(filename.evaluate(), f"missing plates/shot.{file_frame}.exr")
+        self.assertEqual(nuke.tcl("value Read1.file"), "missing plates/shot.1003.exr")
+        name = "dir with spaces/file.$literal.####.exr"
+        self.assertIsNone(nuke.tcl("knob", "Read1.file", name))
+        self.assertEqual(filename.toScript(), name)
+        self.assertIsNone(nuke.tcl("knob Read1.first [expr {1000 + 7}]"))
+        self.assertEqual(read["first"].value(), 1007)
+        read["first"].setValue(3)
+        self.assertEqual(nuke.tcl("value", "Read1.first"), "3")
+        self.assertEqual(nuke.tcl("set kept {hello world}"), "hello world")
+        self.assertEqual(nuke.tcl("set kept"), "hello world")
+        with self.assertRaisesRegex(RuntimeError, "absent"):
+            nuke.tcl("knob", "Read1.absent", "3")
+        blur = nuke.nodes.Blur(inputs=[read])
+        self.assertEqual(nuke.tcl("value [input Blur1 0].name"), read.name())
+        self.assertEqual(nuke.tcl("class [node Blur1]"), blur.Class())
+
+    def test_project_colors(self):
+        profiles = json.loads(Path(__file__).with_name("color_digests.json").read_text())
+        expected = profiles[str(nuke.NUKE_VERSION_MAJOR)]
+        root = nuke.root()
+        self.assertIsInstance(root, nuke.Group)
+        old = nuke.nodes.Read()
+        old_menu = old["colorspace"].values()
+        self.assertEqual(menu_digest(old_menu), expected["restored"])
+        config = root["OCIO_config"]
+        self.assertEqual(menu_digest(config.values()), expected["configs"])
+        root["colorManagement"].setValue("OCIO")
+        for idx, entry in enumerate(config.values()):
+            name = entry.split("\t")[0]
+            if name == "custom":
+                continue
+            with self.subTest(config=name):
+                config.setValue(idx)
+                self.assertEqual(config.value(), name)
+                read = nuke.nodes.Read()
+                items = read["colorspace"].values()
+                self.assertEqual(menu_digest(items), expected[name])
+                self.assertEqual(nuke.nodes.Write()["colorspace"].values(), items)
+                read["colorspace"].setValue(1)
+                self.assertEqual(read["colorspace"].value(), items[1].split("\t")[0])
+                self.assertEqual(read["colorspace"].getValue(), 1.0)
+                self.assertEqual(old["colorspace"].values(), old_menu)
+
+        # values() includes menu metadata. Nuke treats the full row as an
+        # unknown item when written back, and falls back to its default config.
+        entry = config.values()[0]
+        self.assertFalse(config.setValue(entry))
+        self.assertEqual(config.value(), entry.split("\t")[0])
+        fallback = nuke.nodes.Read()["colorspace"].values()
+        self.assertEqual(menu_digest(fallback), expected["nuke-default"])
+        self.assertTrue(config.setValue(0))
+        self.assertEqual(menu_digest(config.values()), expected["configs"])
+
+    def test_selection_utilities_and_user_knobs(self):
+        a = nuke.createNode("Read")
+        b = nuke.createNode("Blur")
+        w = nuke.createNode("Write")
+        self.assertEqual(w.input(0), b)
+        self.assertEqual(b.input(0), a)
+        self.assertEqual(nuke.selectedNodes(), [w])
+        a["selected"].setValue(True)
+        self.assertEqual(nuke.selectedNodes(), [a, w])
+        nukescripts.clear_selection_recursive()
+        self.assertEqual(nuke.selectedNodes(), [])
+        with self.assertRaises(ValueError):
+            nuke.selectedNode()
+        self.assertEqual(nukescripts.findNextNodeName("Read"), "Read2")
+        self.assertEqual(nukescripts.replaceHashes("v#/shot.####.exr"), "v%01d/shot.%04d.exr")
+        a.addKnob(nuke.String_Knob("artist", "Artist"))
+        nuke.tcl("knob Read1.artist {A B}")
+        self.assertEqual(a.knob("artist").value(), "A B")
+
+
+if __name__ == "__main__":
+    unittest.main(argv=[__file__])

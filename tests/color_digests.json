@@ -1,0 +1,30 @@
+{
+  "15": {
+    "initial": "42ad62c51bf1bcdbebb9bf55fccdf987442b3418497147288b4c8072241cd7e3",
+    "restored": "491fbf427dbdb9ec54622e2ea462e0849c0958400b724e3048d480f4452fcc64",
+    "configs": "7efb906626efd488c338eac7f2e352a722e1d60142cc86c1161033ef10fa32c0",
+    "aces_1.2": "1c18e17bb9843366d79bc1c414cd1644205bd8150b059d83d5ca4c07bbf1667f",
+    "fn-nuke_cg-config-v1.0.0_aces-v1.3_ocio-v2.1": "0083ccf0e4e296bdb08c2fd88561a594e650e3f68294d55803e11d8e05302a61",
+    "fn-nuke_studio-config-v1.0.0_aces-v1.3_ocio-v2.1": "10af24e0f1897508b56a6823bead368dd5d70fd484a2a586c59388446c6bebbe",
+    "nuke-default": "87f0807e1267c4c498d77d666e5647dbfac3a0345345e5a8c361c1b7bd809efe"
+  },
+  "16": {
+    "initial": "42ad62c51bf1bcdbebb9bf55fccdf987442b3418497147288b4c8072241cd7e3",
+    "restored": "491fbf427dbdb9ec54622e2ea462e0849c0958400b724e3048d480f4452fcc64",
+    "configs": "7efb906626efd488c338eac7f2e352a722e1d60142cc86c1161033ef10fa32c0",
+    "aces_1.2": "1c18e17bb9843366d79bc1c414cd1644205bd8150b059d83d5ca4c07bbf1667f",
+    "fn-nuke_cg-config-v1.0.0_aces-v1.3_ocio-v2.1": "0083ccf0e4e296bdb08c2fd88561a594e650e3f68294d55803e11d8e05302a61",
+    "fn-nuke_studio-config-v1.0.0_aces-v1.3_ocio-v2.1": "10af24e0f1897508b56a6823bead368dd5d70fd484a2a586c59388446c6bebbe",
+    "nuke-default": "87f0807e1267c4c498d77d666e5647dbfac3a0345345e5a8c361c1b7bd809efe"
+  },
+  "17": {
+    "initial": "42ad62c51bf1bcdbebb9bf55fccdf987442b3418497147288b4c8072241cd7e3",
+    "restored": "491fbf427dbdb9ec54622e2ea462e0849c0958400b724e3048d480f4452fcc64",
+    "configs": "8794ee1106febf47403dc680299d6b67b5541ce6dc47fda5f385c736e384bc7f",
+    "fn-nuke_cg-config-v2.2.0_aces-v1.3_ocio-v2.4": "14d4d3c9fdfa863316e97b975edaf61d38ff88797b011247eca9693b62e12b29",
+    "fn-nuke_cg-config-v3.0.0_aces-v2.0_ocio-v2.4": "32398e1c759a33f664c8966bc91ddabfa1c4fbe348e77cc4e12aa35dea3a7cce",
+    "fn-nuke_studio-config-v2.2.0_aces-v1.3_ocio-v2.4": "23a247597f8b089a91fa4440c033b7522ca3ab83bc620d883a6536feb0a56dcc",
+    "fn-nuke_studio-config-v3.0.0_aces-v2.0_ocio-v2.4": "beea1c61003f25fe820b0e977402dd3cc8364185ce0d7e3f1b5e380f5c8a14e2",
+    "nuke-default": "87f0807e1267c4c498d77d666e5647dbfac3a0345345e5a8c361c1b7bd809efe"
+  }
+}
