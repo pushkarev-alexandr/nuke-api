@@ -20,10 +20,12 @@ If you use uv, `uv add --dev ../nuke-api` records the local development dependen
 
 | Environment variable | Tested profiles or available modes | Default |
 | --- | --- | --- |
-| `NUKE_API_VERSION` | `15.1v10`, `16.0v7`, `17.0v5`, `17.1v3` | `17.1v3` |
+| `NUKE_API_VERSION` | `15.1v10`, `16.0v7`, `17.0v5`, `17.1v3` | Newest compatible local installation, then `17.1v3` |
 | `NUKE_API_MODE` | `terminal`, `GUI` | `terminal` |
 
-Set both variables before the first import of `nuke` or `nukescripts`. You can request another build from the same major and minor release. For example, with `NUKE_API_VERSION=15.1v5`, the script sees `nuke.NUKE_VERSION_STRING == "15.1v5"` and `nuke.NUKE_VERSION_RELEASE == 5`. The library loads the profile tested on 15.1v10 and issues a `RuntimeWarning` naming both builds. Requesting a release with no tested profile raises `ValueError` at import.
+On the first import of `nuke` or `nukescripts`, the library looks for Nuke installations in Program Files on Windows, `/Applications` on macOS, or `/usr/local` on Linux. It selects the newest installed build whose major and minor version match a tested profile. If none is found, it uses the newest bundled profile. Read `nuke.NUKE_VERSION_STRING` to see the result.
+
+Set `NUKE_API_VERSION` before import to override detection, including for custom installation paths. For example, with `NUKE_API_VERSION=15.1v5`, the script sees `nuke.NUKE_VERSION_STRING == "15.1v5"` and `nuke.NUKE_VERSION_RELEASE == 5`. For either an explicit or an automatically detected 15.1v5 build, the library loads the profile tested on 15.1v10 and issues a `RuntimeWarning` naming both builds. Explicitly requesting a release with no tested profile raises `ValueError` at import.
 
 A major version or a major.minor version selects the newest matching profile. For example, `15.1` selects `15.1v10`, `17.0` selects `17.0v5`, and `17` selects `17.1v3`. To compare versions, run each profile in a separate process.
 

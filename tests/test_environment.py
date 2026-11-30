@@ -15,6 +15,35 @@ def run_python(script, *, version="17.1v3", mode="terminal"):
 
 
 class EnvironmentTests(unittest.TestCase):
+    def test_auto_version_selection(self):
+        script = """
+            import os
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+            from unittest.mock import patch
+
+            os.environ.pop("NUKE_API_VERSION")
+            with TemporaryDirectory() as temp:
+                root = Path(temp)
+                for version in versions:
+                    directory = root / ("Nuke" + version)
+                    directory.mkdir()
+                    (directory / ("Nuke" + version.split("v")[0] + ".exe")).touch()
+                (root / "Nuke17.1v50").mkdir()
+                os.environ["ProgramW6432"] = temp
+                with patch("sys.platform", "win32"):
+                    import nukescripts, nuke
+                print(nuke.NUKE_VERSION_STRING)
+        """
+        for versions, expected in [([], "17.1v3"), (["18.0v1"], "17.1v3"),
+                                   (["18.0v1", "15.1v9", "15.1v12"], "15.1v12")]:
+            with self.subTest(versions=versions):
+                result = run_python(f"versions = {versions!r}\n" + textwrap.dedent(script))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), expected)
+                if expected == "15.1v12":
+                    self.assertIn("tested on Nuke 15.1v10", result.stderr)
+
     def test_import_nukescripts_first_and_freeze_version(self):
         script = """
             import hashlib, os, sys

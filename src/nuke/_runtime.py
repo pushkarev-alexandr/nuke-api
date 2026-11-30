@@ -5,14 +5,20 @@ import re
 import warnings
 from importlib.resources import files
 
+from ._installations import newest_installed
+
 
 def _data(name: str) -> dict:
     return json.loads(files("nuke").joinpath("data", name).read_text(encoding="utf-8"))
 
 
 _profiles = _data("profiles.json")
-_requested = os.environ.get("NUKE_API_VERSION", "17.1v3").strip()
 # The shipped releases are ordered from newest to oldest.
+if "NUKE_API_VERSION" in os.environ:
+    _requested = os.environ["NUKE_API_VERSION"].strip()
+else:
+    _branches = {v.split("v")[0] for v in _profiles}
+    _requested = newest_installed(_branches) or next(iter(_profiles))
 _full_build = re.fullmatch(r"([0-9]+\.[0-9]+)v[1-9][0-9]*", _requested)
 _branch = _full_build[1] if _full_build else _requested
 _reference = next((v for v in _profiles if _branch in
