@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import re
 from pathlib import PurePath
-from typing import Any, Literal, overload
+from typing import TYPE_CHECKING, Any, Literal, overload
+
+if TYPE_CHECKING:
+    from .nodes import _BlurNode, _FileNode
 
 from . import _knobs as knobs
 from . import _runtime as profile
@@ -242,6 +245,18 @@ def _make_node(node_class: str, inputs=(), **options: Any) -> Node:
         raise
     _root._children.append(node)
     return node
+
+
+@overload
+def createNode(node: Literal["Read", "Write"], knobs: str = "", inpanel: bool = True) -> _FileNode: ...
+
+
+@overload
+def createNode(node: Literal["Blur"], knobs: str = "", inpanel: bool = True) -> _BlurNode: ...
+
+
+@overload
+def createNode(node: str, knobs: str = "", inpanel: bool = True) -> Node: ...
 
 
 def createNode(node: str, knobs: str = "", inpanel: bool = True) -> Node:

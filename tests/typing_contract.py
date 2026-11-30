@@ -11,3 +11,8 @@ assert_type(nuke.root()["OCIO_config"], nuke.Enumeration_Knob)
 assert_type(nuke.nodes.Blur()["size"], nuke.WH_Knob)
 
 read.knob("file").fromUserText("plate.####.exr 1-10")
+
+created = nuke.createNode("Read")
+assert_type(created["file"], nuke.File_Knob)
+assert_type(created.knob("file"), nuke.File_Knob)
+created["file"].fromUserText("plates/shot.####.exr 1001-1012")
