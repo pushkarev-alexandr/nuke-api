@@ -24,6 +24,7 @@ from ._knobs import (
     Vec2_Knob as Vec2_Knob, WH_Knob as WH_Knob,
 )
 from ._tcl import tcl as tcl
+from ._panel import Panel as Panel
 
 env = {
     "gui": GUI,

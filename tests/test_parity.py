@@ -16,6 +16,39 @@ class ReferenceBehavior(unittest.TestCase):
     def setUp(self):
         nuke.scriptClear()
 
+    def test_simple_panel_values(self):
+        panel = nuke.Panel("Output", 420)
+        self.assertEqual(panel.title(), "Output")
+        self.assertEqual(panel.width(), 420)
+        self.assertTrue(panel.setTitle("Output settings"))
+        self.assertTrue(panel.setWidth(500))
+        self.assertEqual((panel.title(), panel.width()), ("Output settings", 500))
+        self.assertTrue(panel.addSingleLineInput("Shot", 10))
+        self.assertTrue(panel.addSingleLineInput("Shot", "duplicate"))
+        self.assertTrue(panel.addEnumerationPulldown("Format", "exr png"))
+        self.assertTrue(panel.addBooleanCheckBox("Preview", 1))
+        self.assertTrue(panel.addBooleanCheckBox("Disabled", 0))
+        self.assertTrue(panel.addExpressionInput("Scale", "1.5"))
+        self.assertTrue(panel.addRGBColorChip("Tint", "0xff0000ff"))
+        self.assertTrue(panel.addScriptCommand("Command", "nuke.frame(37) and None"))
+        self.assertTrue(panel.addButton("Cancel"))
+        self.assertEqual(panel.value("Shot"), "10")
+        self.assertIsNone(panel.value("Format"))
+        self.assertIs(panel.value("Preview"), True)
+        self.assertIs(panel.value("Disabled"), False)
+        self.assertEqual(panel.value("Scale"), 1.5)
+        self.assertEqual(panel.value("Tint"), 0xFF0000FF)
+        self.assertIsNone(panel.value("Cancel"))
+        previous_frame = nuke.frame()
+        try:
+            self.assertIsNone(panel.execute("Command"))
+            self.assertEqual(nuke.frame(), 37)
+        finally:
+            nuke.frame(previous_frame)
+        self.assertIsNone(panel.clear())
+        self.assertEqual((panel.title(), panel.width()), ("", 0))
+        self.assertIsNone(panel.value("Shot"))
+
     def test_node_creation_and_insertion(self):
         read = nuke.createNode("Read", "name Plate", False)
         blur = nuke.nodes.Blur()

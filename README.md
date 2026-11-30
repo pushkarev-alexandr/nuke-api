@@ -160,6 +160,23 @@ if nuke.GUI:
 
 GUI mode also provides `nuke.message()`, `nuke.ask()`, and `nuke.getInput()`. In `terminal` mode, `message()` prints its argument, interactive dialogs raise an error, and importing the library and working with the graph require no Qt installation. The 15.1 profile supports GUI flags and graph operations. PySide2 integration is outside the scope of this release.
 
+### Simple panels
+
+`nuke.Panel` builds a modal form with text, password, multiline and notepad fields, checkboxes, enumeration menus, numeric expressions, script fields, and file, clip, font, and color pickers. This example works in Foundry Nuke and in this library with `NUKE_API_MODE=GUI` and a Nuke 16 or 17 profile.
+
+```python
+import nuke
+
+panel = nuke.Panel("Output settings", 420)
+panel.addSingleLineInput("Shot", "010")
+panel.addEnumerationPulldown("Format", "exr png")
+panel.addBooleanCheckBox("Preview", 1)
+if panel.show():
+    print(panel.value("Shot"), panel.value("Format"), panel.value("Preview"))
+```
+
+`show()` returns `0` for Cancel and `1` for OK by default. Custom buttons replace the defaults and return their zero-based position. Panel setup, `value()`, `clear()`, and Python script expressions via `execute()` also work in terminal mode. An enumeration has a value after the dialog is accepted. The clip picker uses the standard file dialog and accepts manually entered sequence paths.
+
 ## Verified behavior
 
 | Area | Behavior checked |

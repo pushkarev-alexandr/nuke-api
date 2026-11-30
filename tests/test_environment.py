@@ -64,6 +64,12 @@ class EnvironmentTests(unittest.TestCase):
                 pass
             else:
                 raise AssertionError("dialog available in terminal mode")
+            try:
+                nuke.Panel("Test").show()
+            except RuntimeError:
+                pass
+            else:
+                raise AssertionError("panel available in terminal mode")
         """
         menus = json.loads(Path(__file__).with_name("color_digests.json").read_text())
         for version in ("15.1v10", "16.0v7", "17.0v5", "17.1v3"):
@@ -134,3 +140,58 @@ class EnvironmentTests(unittest.TestCase):
                     check = "\nassert original is app"
                 result = run_python(setup + textwrap.dedent(script) + check, mode="GUI")
                 self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(importlib.util.find_spec("PySide6"), "requires nuke-api[gui]")
+    def test_simple_panel_dialog(self):
+        result = run_python(r"""
+            import nuke
+            from PySide6.QtCore import QTimer
+            from PySide6.QtWidgets import (
+                QApplication, QCheckBox, QComboBox, QLineEdit, QPlainTextEdit, QPushButton,
+            )
+
+            panel = nuke.Panel("Output", 500)
+            panel.addSingleLineInput("Shot", "010")
+            panel.addEnumerationPulldown("Format", r"exr {png preview}")
+            panel.addBooleanCheckBox("Preview", 0)
+            panel.addMultilineTextInput("Notes", "")
+            panel.addExpressionInput("Scale", "3 * 2")
+            assert not QApplication.topLevelWidgets()
+
+            def show_and_click(label, shot):
+                errors = []
+                def edit():
+                    dialog = QApplication.activeModalWidget()
+                    try:
+                        assert dialog.windowTitle() == "Output"
+                        assert dialog.width() >= 500
+                        dialog.findChild(QLineEdit, "Shot").setText(shot)
+                        dialog.findChild(QComboBox, "Format").setCurrentIndex(1)
+                        dialog.findChild(QCheckBox, "Preview").setChecked(True)
+                        dialog.findChild(QPlainTextEdit, "Notes").setPlainText("one\ntwo")
+                        next(b for b in dialog.findChildren(QPushButton) if b.text() == label).click()
+                    except Exception as exc:
+                        errors.append(exc)
+                        dialog.reject()
+
+                QTimer.singleShot(0, edit)
+                code = panel.show()
+                if errors:
+                    raise errors[0]
+                return code
+
+            assert show_and_click("Cancel", "discarded") == 0
+            assert panel.value("Shot") == "010"
+            assert panel.value("Format") is None
+            assert show_and_click("OK", "020") == 1
+            assert panel.value("Shot") == "020"
+            assert panel.value("Format") == "png preview"
+            assert panel.value("Preview") is True
+            assert panel.value("Notes") == "one\ntwo"
+            assert panel.value("Scale") == 6.0
+            for name in ("Back", "Apply", "Save"):
+                panel.addButton(name)
+            assert show_and_click("Save", "030") == 2
+            assert panel.value("Shot") == "030"
+        """, mode="GUI")
+        self.assertEqual(result.returncode, 0, result.stderr)
