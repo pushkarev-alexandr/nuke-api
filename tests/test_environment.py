@@ -145,7 +145,8 @@ class EnvironmentTests(unittest.TestCase):
     def test_simple_panel_dialog(self):
         result = run_python(r"""
             import nuke
-            from PySide6.QtCore import QTimer
+            from PySide6.QtCore import Qt, QTimer
+            from PySide6.QtTest import QTest
             from PySide6.QtWidgets import (
                 QApplication, QCheckBox, QComboBox, QLineEdit, QPlainTextEdit, QPushButton,
             )
@@ -158,18 +159,27 @@ class EnvironmentTests(unittest.TestCase):
             panel.addExpressionInput("Scale", "3 * 2")
             assert not QApplication.topLevelWidgets()
 
-            def show_and_click(label, shot):
+            def show_and_click(label, shot, expected_buttons, *, press_enter=False):
                 errors = []
                 def edit():
                     dialog = QApplication.activeModalWidget()
                     try:
                         assert dialog.windowTitle() == "Output"
                         assert dialog.width() >= 500
-                        dialog.findChild(QLineEdit, "Shot").setText(shot)
+                        buttons = sorted(dialog.findChildren(QPushButton), key=lambda b: b.x())
+                        assert [button.text() for button in buttons] == expected_buttons
+                        shot_input = dialog.findChild(QLineEdit, "Shot")
+                        shot_input.setText(shot)
                         dialog.findChild(QComboBox, "Format").setCurrentIndex(1)
                         dialog.findChild(QCheckBox, "Preview").setChecked(True)
                         dialog.findChild(QPlainTextEdit, "Notes").setPlainText("one\ntwo")
-                        next(b for b in dialog.findChildren(QPushButton) if b.text() == label).click()
+                        button = next(b for b in buttons if b.text() == label)
+                        if press_enter:
+                            assert button.isDefault()
+                            shot_input.setFocus()
+                            QTest.keyClick(shot_input, Qt.Key.Key_Return)
+                        else:
+                            button.click()
                     except Exception as exc:
                         errors.append(exc)
                         dialog.reject()
@@ -180,18 +190,19 @@ class EnvironmentTests(unittest.TestCase):
                     raise errors[0]
                 return code
 
-            assert show_and_click("Cancel", "discarded") == 0
+            assert show_and_click("Cancel", "discarded", ["OK", "Cancel"]) == 0
             assert panel.value("Shot") == "010"
             assert panel.value("Format") is None
-            assert show_and_click("OK", "020") == 1
+            assert show_and_click("OK", "020", ["OK", "Cancel"], press_enter=True) == 1
             assert panel.value("Shot") == "020"
             assert panel.value("Format") == "png preview"
             assert panel.value("Preview") is True
             assert panel.value("Notes") == "one\ntwo"
             assert panel.value("Scale") == 6.0
-            for name in ("Back", "Apply", "Save"):
+            custom_buttons = ["Back", "Apply", "Save"]
+            for name in custom_buttons:
                 panel.addButton(name)
-            assert show_and_click("Save", "030") == 2
+            assert show_and_click("Save", "030", custom_buttons) == 2
             assert panel.value("Shot") == "030"
         """, mode="GUI")
         self.assertEqual(result.returncode, 0, result.stderr)

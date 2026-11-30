@@ -163,11 +163,16 @@ class Panel:
         buttons = widgets.QHBoxLayout()
         buttons.addStretch()
         layout.addLayout(buttons)
-        labels = self._buttons or ["Cancel", "OK"]
-        for code, label in enumerate(labels):
+        if self._buttons:
+            choices = list(enumerate(self._buttons))
+            default_code = len(self._buttons) - 1
+        else:
+            choices = [(1, "OK"), (0, "Cancel")]
+            default_code = 1
+        for code, label in choices:
             button = widgets.QPushButton(label)
             button.clicked.connect(lambda checked=False, code=code: dialog.done(code))
-            button.setDefault(code == len(labels) - 1)
+            button.setDefault(code == default_code)
             buttons.addWidget(button)
 
         if self.width() > 0:
