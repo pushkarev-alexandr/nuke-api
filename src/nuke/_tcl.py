@@ -1,6 +1,7 @@
 """A headless Tcl interpreter with commands bound to the Python DAG."""
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
@@ -94,6 +95,15 @@ def _frame(value: str | None = None) -> str:
     return ""
 
 
+def _getenv(name: str, default: str | None = None) -> str:
+    value = os.environ.get(name)
+    if value is not None:
+        return value
+    if default is not None:
+        return default
+    raise ValueError(f"${name}: undefined environment variable")
+
+
 @lru_cache(maxsize=1)
 def _interpreter() -> Tk:
     try:
@@ -107,7 +117,7 @@ def _interpreter() -> Tk:
         "class": lambda name: _node(name).Class(), "node": lambda name: _handle(_node(name)),
         "full_name": lambda name: _node(name).fullName(), "nodes": _nodes,
         "selected_node": lambda: _handle(graph.selectedNode()),
-        "selected_nodes": _selected_nodes, "frame": _frame,
+        "selected_nodes": _selected_nodes, "frame": _frame, "getenv": _getenv,
     }
 
     def wrap(command):

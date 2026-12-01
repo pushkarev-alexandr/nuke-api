@@ -2,8 +2,10 @@
 import json
 import os
 import re
+import tempfile
 import warnings
 from importlib.resources import files
+from pathlib import Path
 
 from ._installations import newest_installed
 
@@ -48,3 +50,14 @@ knobs = _data("knobs.json")
 for _node_class, _overrides in _schema["overrides"].items():
     knobs[_node_class].update(_overrides)
 colors = _data(_schema["colors"])
+
+if os.name == "nt" and "HOME" not in os.environ:
+    os.environ["HOME"] = str(Path.home())
+
+_temp_dir = os.environ.get("NUKE_TEMP_DIR")
+if _temp_dir:
+    os.environ["NUKE_TEMP_DIR"] = Path(_temp_dir).as_posix()
+elif os.name == "nt":
+    os.environ["NUKE_TEMP_DIR"] = (Path(tempfile.gettempdir()) / "nuke").as_posix()
+else:
+    os.environ["NUKE_TEMP_DIR"] = "/var/tmp/nuke"

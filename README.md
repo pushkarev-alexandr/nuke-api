@@ -137,6 +137,10 @@ Defaults come from Foundry Nuke 15.1v10, 16.0v7, 17.0v2 and 17.1v2. The snapshot
 
 Scalar INI settings are also available as additional knobs. Use the bare key for `[General]`, such as `prefs.knob("nukeNumberOfThreads")`, or a qualified key such as `prefs.knob("frameserver/workercount")` for other sections. Serialized Qt objects such as window geometry are skipped. The NK reader handles standard preference assignments and common user-defined scalar knobs. Loading treats expressions and scripts as data. Python and Tcl edits affect only the current process. The library never saves the snapshot to either file.
 
+Use `prefs["localCachePath"].evaluate()` to resolve the localization directory. On first import, the library initializes `os.environ["NUKE_TEMP_DIR"]` using the configured path or Nuke's default temporary directory. Both Python's `os.getenv()` and Tcl's `getenv` read the current process environment.
+
+On Windows, the first import sets `HOME` to the user's home directory if the variable is missing. An existing `HOME` value takes precedence.
+
 ## Project colorspaces
 
 Configure the Root node before creating Read or Write nodes. In this example, index `0` selects the first built-in OCIO configuration for the chosen Nuke version. To select by name, use the identifier before the first tab in the menu entry.

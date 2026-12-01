@@ -15,6 +15,46 @@ def run_python(script, *, version="17.1v3", mode="terminal"):
 
 
 class EnvironmentTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt", "Windows HOME initialization")
+    def test_windows_home_at_import(self):
+        for configured in (None, "D:/custom home"):
+            with self.subTest(configured=configured):
+                result = run_python(f"configured = {configured!r}\n" + textwrap.dedent("""
+                    import os
+                    from pathlib import Path
+
+                    if configured is None:
+                        os.environ.pop("HOME", None)
+                        expected = str(Path.home())
+                    else:
+                        expected = configured
+                        os.environ["HOME"] = expected
+                    import nuke
+                    assert os.getenv("HOME") == expected
+                    assert nuke.tcl("getenv", "HOME") == expected
+                """))
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_temp_dir_at_import(self):
+        for configured in (False, True):
+            with self.subTest(configured=configured):
+                result = run_python(f"configured = {configured}\n" + textwrap.dedent("""
+                    import os
+                    from pathlib import Path
+                    from tempfile import gettempdir
+
+                    if configured:
+                        expected = Path(gettempdir()) / "custom Nuke cache"
+                        os.environ["NUKE_TEMP_DIR"] = str(expected)
+                    else:
+                        os.environ.pop("NUKE_TEMP_DIR", None)
+                        expected = Path(gettempdir() if os.name == "nt" else "/var/tmp") / "nuke"
+                    import nukescripts, nuke
+                    assert os.getenv("NUKE_TEMP_DIR") == expected.as_posix()
+                    assert nuke.tcl("getenv", "NUKE_TEMP_DIR") == expected.as_posix()
+                """))
+                self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_preferences_snapshot(self):
         result = run_python(r"""
             import os
@@ -36,6 +76,11 @@ class EnvironmentTests(unittest.TestCase):
                 before = {p: p.read_bytes() for p in directory.iterdir()}
                 import nukescripts, nuke
                 prefs = nuke.toNode("preferences")
+                os.environ["NUKE_TEMP_DIR"] = str(directory / "cache with spaces")
+                expected_cache = os.environ["NUKE_TEMP_DIR"] + "/localize"
+                assert prefs["localCachePath"].evaluate() == expected_cache
+                assert nuke.tcl("value", "preferences.localCachePath") == expected_cache
+                assert nuke.tcl("getenv", "NUKE_API_ABSENT_TEST_VAR", "fallback") == "fallback"
                 assert prefs.Class() == "Preferences" and prefs.fullName() == "preferences"
                 assert prefs not in nuke.allNodes() and prefs not in nuke.root().nodes()
                 assert prefs["maxPanels"].value() == 2 and prefs["show_grid"].value() is True
