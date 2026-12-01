@@ -16,6 +16,18 @@ class ReferenceBehavior(unittest.TestCase):
     def setUp(self):
         nuke.scriptClear()
 
+    def test_preferences_lookup(self):
+        prefs = nuke.toNode("preferences")
+        self.assertEqual(prefs.Class(), "Preferences")
+        self.assertEqual(prefs.fullName(), "preferences")
+        self.assertNotIn(prefs, nuke.allNodes())
+        self.assertNotIn(prefs, nuke.root().nodes())
+        self.assertEqual(prefs["NodeColor"].Class(), "ColorChip_Knob")
+        self.assertIsInstance(prefs["NodeColor"].value(), int)
+        self.assertEqual(prefs["maxPanels"].Class(), "Array_Knob")
+        self.assertEqual(prefs["maxPanels"].value(), float(nuke.tcl("value", "preferences.maxPanels")))
+        self.assertIn("manual", prefs["localizationMode"].values())
+
     def test_simple_panel_values(self):
         panel = nuke.Panel("Output", 420)
         self.assertEqual(panel.title(), "Output")

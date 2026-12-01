@@ -17,6 +17,9 @@ class Node:
         self._attached = True
         self._inputs: dict[int, Node] = {}
         self._knobs: dict[str, knobs.Knob] = {}
+        self._init_knobs(node_class, name)
+
+    def _init_knobs(self, node_class: str, name: str) -> None:
         for key, spec in profile.knobs[node_class].items():
             knob_type = getattr(knobs, spec["type"])
             if knob_type is knobs.Enumeration_Knob:
@@ -201,6 +204,34 @@ def frame(f: int | None = None) -> int:
     return _root._frame
 
 
+class _Preferences(Node):
+    def _init_knobs(self, node_class: str, name: str) -> None:
+        from ._preferences import load
+        for knob in load():
+            self.addKnob(knob)
+
+    def fullName(self) -> str:
+        return "preferences"
+
+    def isSelected(self) -> bool:
+        return False
+
+    def setSelected(self, selected: bool) -> None:
+        pass
+
+    def _knob_changed(self, knob: knobs.Knob) -> None:
+        pass
+
+    def minInputs(self) -> int:
+        return 0
+
+    def setInput(self, i: int, node: Node | None) -> bool:
+        return False
+
+
+_preferences = _Preferences("Preferences", "Preferences")
+
+
 def allNodes(filter: str | None = None) -> list[Node]:
     return [n for n in reversed(_root._children) if not filter or n.Class() == filter]
 
@@ -215,7 +246,17 @@ def selectedNode() -> Node:
     return _root._selection[0]
 
 
+@overload
+def toNode(name: Literal["preferences"]) -> Node: ...
+
+
+@overload
+def toNode(name: str) -> Node | None: ...
+
+
 def toNode(name: str) -> Node | None:
+    if name == "preferences":
+        return _preferences
     if name == "root":
         return _root
     name = name.removeprefix("root.")

@@ -20,7 +20,7 @@ def _node(name: str) -> graph.Node:
     if found is not None:
         return found
     if name.startswith("node"):
-        for node in [graph.root(), *graph.allNodes()]:
+        for node in [graph.root(), graph.toNode("preferences"), *graph.allNodes()]:
             if _handle(node) == name:
                 return node
     raise ValueError(f'Nothing is named "{name}"')

@@ -3,6 +3,8 @@ from typing import assert_type
 
 import nuke
 
+assert_type(nuke.toNode("preferences"), nuke.Node)
+
 read = nuke.nodes.Read()
 assert_type(read["file"], nuke.File_Knob)
 assert_type(read.knob("file"), nuke.File_Knob)

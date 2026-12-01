@@ -120,6 +120,23 @@ print(nukescripts.findNextNodeName("Write"))
 
 To run the script with your footage, replace the example input path with the path to your sequence. At a breakpoint, inspect `read`, evaluate `nuke.root().nodes()`, or change knob values in the Debug Console. For Read and Write nodes, Pylance recognizes both `node["file"]` and `node.knob("file")` as `nuke.File_Knob` and offers completions for `fromUserText()`, `evaluate()`, and `setValue()`.
 
+## User preferences
+
+The first import of `nuke` or `nukescripts` creates an in-memory copy of the user's preferences. In both terminal and GUI mode, `nuke.toNode("preferences")` returns the same node throughout the process, including after `nuke.scriptClear()`.
+
+```python
+import nuke
+
+prefs = nuke.toNode("preferences")
+print(prefs["maxPanels"].value())
+prefs["maxPanels"].setValue(4)
+assert nuke.tcl("value", "preferences.maxPanels") == "4"
+```
+
+Defaults come from Foundry Nuke 15.1v10, 16.0v7, 17.0v2 and 17.1v2. The snapshot includes the UI font and palette using the Windows Nuke 17.1 GUI defaults. The library then reads `~/.nuke/uistate.ini` followed by `preferences<major>.<minor>.nk` in the same directory. For example, all 16.0 patches use `preferences16.0.nk`. Set `NUKE_USER_DIR` before import to select another directory. Missing files leave the bundled defaults available.
+
+Scalar INI settings are also available as additional knobs. Use the bare key for `[General]`, such as `prefs.knob("nukeNumberOfThreads")`, or a qualified key such as `prefs.knob("frameserver/workercount")` for other sections. Serialized Qt objects such as window geometry are skipped. The NK reader handles standard preference assignments and common user-defined scalar knobs. Loading treats expressions and scripts as data. Python and Tcl edits affect only the current process. The library never saves the snapshot to either file.
+
 ## Project colorspaces
 
 Configure the Root node before creating Read or Write nodes. In this example, index `0` selects the first built-in OCIO configuration for the chosen Nuke version. To select by name, use the identifier before the first tab in the menu entry.

@@ -15,6 +15,51 @@ def run_python(script, *, version="17.1v3", mode="terminal"):
 
 
 class EnvironmentTests(unittest.TestCase):
+    def test_preferences_snapshot(self):
+        result = run_python(r"""
+            import os
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+
+            with TemporaryDirectory() as temp:
+                directory = Path(temp)
+                os.environ["NUKE_USER_DIR"] = temp
+                ini = directory / "uistate.ini"
+                ini.write_text("[General]\nmaxPanels=4\nnukeNumberOfThreads=8\n"
+                               "[frameserver]\nworkercount=3\n[viewer]\nblob=@ByteArray(abc)\n")
+                nk = directory / "preferences16.0.nk"
+                nk.write_text('Preferences {\n maxPanels 2\n show_grid true\n'
+                              ' Viewer3DHotkeys 2\n NodeColor 0xabcdef00\n'
+                              ' addUserKnob {1 note l "Note"}\n note "two\nlines"\n'
+                              ' GridWidth invalid\n AutoSaveName "\\[puts hello]"\n}\n')
+                (directory / "preferences17.0.nk").write_text("Preferences {\n maxPanels 7\n}\n")
+                before = {p: p.read_bytes() for p in directory.iterdir()}
+                import nukescripts, nuke
+                prefs = nuke.toNode("preferences")
+                assert prefs.Class() == "Preferences" and prefs.fullName() == "preferences"
+                assert prefs not in nuke.allNodes() and prefs not in nuke.root().nodes()
+                assert prefs["maxPanels"].value() == 2 and prefs["show_grid"].value() is True
+                assert prefs["GridWidth"].value() == 110
+                assert prefs["Viewer3DHotkeys"].value() == "2"
+                assert prefs["Viewer3DHotkeys"].getValue() == 2
+                assert prefs["NodeColor"].value() == 0xabcdef00
+                assert prefs["note"].value() == "two\nlines"
+                assert prefs["AutoSaveName"].value() == "[puts hello]"
+                assert prefs["nukeNumberOfThreads"].value() == 8
+                assert prefs["frameserver/workercount"].value() == 3
+                assert prefs.knob("viewer/blob") is None
+                prefs["nukeNumberOfThreads"].setValue(12)
+                nuke.tcl("knob", "preferences.maxPanels", "3")
+                nuke.scriptClear()
+                assert nuke.toNode("preferences") is prefs
+                assert prefs["maxPanels"].value() == 3
+                assert prefs["nukeNumberOfThreads"].value() == 12
+                assert {p: p.read_bytes() for p in directory.iterdir()} == before
+                nk.unlink()
+                assert prefs["maxPanels"].value() == 3
+        """, version="16.0v7")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_auto_version_selection(self):
         script = """
             import os

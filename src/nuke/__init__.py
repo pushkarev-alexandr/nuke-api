@@ -16,7 +16,9 @@ from ._gui import ask as ask, getInput as getInput, message as message
 from ._knobs import (
     Array_Knob as Array_Knob, Boolean_Knob as Boolean_Knob,
     Channel_Knob as Channel_Knob, ChannelMask_Knob as ChannelMask_Knob,
+    ColorChip_Knob as ColorChip_Knob,
     Disable_Knob as Disable_Knob, Double_Knob as Double_Knob,
+    EditableEnumeration_Knob as EditableEnumeration_Knob,
     Enumeration_Knob as Enumeration_Knob, EvalString_Knob as EvalString_Knob,
     File_Knob as File_Knob, Int_Knob as Int_Knob, Knob as Knob,
     Multiline_Eval_String_Knob as Multiline_Eval_String_Knob,

@@ -234,6 +234,20 @@ class Unsigned_Knob(Array_Knob):
     pass
 
 
+class ColorChip_Knob(Unsigned_Knob):
+    def value(self) -> int:
+        return int(self._value)
+
+    def setValue(self, value: int) -> bool:
+        return self._assign(operator.index(value))
+
+    def fromScript(self, text: str) -> bool:
+        return self.setValue(int(text, 0))
+
+    def toScript(self) -> str:
+        return hex(self.value()) if self.value() else "0"
+
+
 class Enumeration_Knob(Unsigned_Knob):
     def __init__(self, name: str, label: str, values: Sequence[str]):
         super().__init__(name, label)
@@ -278,6 +292,10 @@ class Enumeration_Knob(Unsigned_Knob):
 
     def fromScript(self, text: str) -> bool:
         return self.setValue(text)
+
+
+class EditableEnumeration_Knob(Enumeration_Knob):
+    pass
 
 
 class Channel_Knob(Knob):
