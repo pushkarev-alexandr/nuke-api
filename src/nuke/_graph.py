@@ -6,6 +6,7 @@ from pathlib import PurePath
 from typing import TYPE_CHECKING, Any, Literal, overload
 
 if TYPE_CHECKING:
+    from ._viewer import Viewer
     from .nodes import _BlurNode, _ReadNode, _WriteNode
 
 from . import _knobs as knobs
@@ -374,6 +375,15 @@ class Root(Group):
             self._restored = True
         elif knob.name() == "frame":
             self._frame = int(knob.value())
+            if profile.gui:
+                from ._viewer import _windows
+                for viewer in _windows:
+                    viewer["frame"].setValue(self._frame)
+        elif profile.gui and knob.name() in ("first_frame", "last_frame"):
+            from ._viewer import _windows
+            for viewer in _windows:
+                if not viewer["frame_range_lock"].value():
+                    viewer["frame_range"].setValue(f"{self.firstFrame()}-{self.lastFrame()}")
 
     def _colorspaces(self) -> list[str]:
         if self["colorManagement"].value() == "Nuke":
@@ -475,6 +485,9 @@ def delete(node: Node | None, /) -> None:
         stack = _contexts.get()
         if node in stack:
             _contexts.set(stack[:stack.index(node)])
+    from ._viewer import Viewer, _windows
+    if isinstance(node, Viewer):
+        _windows.pop(node, None)
     parent._children.remove(node)
     for child in parent._children:
         for slot, source in list(child._inputs.items()):
@@ -522,7 +535,8 @@ def _next_name(base: str, parent: Group) -> str:
 
 def _make_node(node_class: str, inputs=(), **options: Any) -> Node:
     parent = thisGroup()
-    node_type = {"Write": _Write, "Group": Group}.get(node_class, Node)
+    from ._viewer import Viewer
+    node_type = {"Write": _Write, "Group": Group, "Viewer": Viewer}.get(node_class, Node)
     base = {"Merge2": "Merge", "Shuffle2": "Shuffle"}.get(node_class, node_class)
     node = node_type(node_class, _next_name(base, parent))
     node._parent = parent
@@ -546,6 +560,10 @@ def _make_node(node_class: str, inputs=(), **options: Any) -> Node:
         raise
     parent._children.append(node)
     return node
+
+
+@overload
+def createNode(node: Literal["Viewer"], knobs: str = "", inpanel: bool = True) -> Viewer: ...
 
 
 @overload
@@ -579,7 +597,7 @@ def createNode(node: str, knobs: str = "", inpanel: bool = True) -> Node:
         source = selected[0]
         for child in thisGroup()._children:
             for slot, connected in list(child._inputs.items()):
-                if connected is source:
+                if connected is source and node != "Viewer":
                     child.setInput(slot, new)
         if node == "Switch":
             for slot, upstream in enumerate(reversed(selected)):
@@ -605,6 +623,10 @@ def createNode(node: str, knobs: str = "", inpanel: bool = True) -> Node:
         elif knob is not None:
             knob.fromScript(words[i + 1])
     new.setSelected(True)
+    if node == "Viewer" and profile.gui and inpanel:
+        from ._viewer import Viewer, ViewerWindow
+        if isinstance(new, Viewer):
+            ViewerWindow._open(new)
     return new
 
 
@@ -618,3 +640,5 @@ def scriptClear() -> None:
         if "default_script" in schema:
             _root[key].fromScript(schema["default_script"])
     _root._restored = True
+    from ._viewer import _default_viewer
+    _default_viewer()

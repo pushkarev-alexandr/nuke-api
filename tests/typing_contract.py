@@ -32,3 +32,7 @@ created["file"].fromUserText("plates/shot.####.exr 1001-1012")
 assert_type(nuke.root()["format"], nuke.Format_Knob)
 assert_type(nuke.root().knob("proxy_format"), nuke.Format_Knob)
 assert_type(nuke.root()["render_mode"], nuke.Enumeration_Knob)
+
+assert_type(nuke.nodes.Viewer(), nuke.Viewer)
+assert_type(nuke.createNode("Viewer"), nuke.Viewer)
+assert_type(nuke.activeViewer(), nuke.ViewerWindow | None)

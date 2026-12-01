@@ -79,3 +79,7 @@ def Input(**knobs: Any) -> Node:
 
 def Output(**knobs: Any) -> Node:
     return _make_node("Output", **knobs)
+
+
+def Viewer(**knobs: Any) -> Node:
+    return _make_node("Viewer", **knobs)

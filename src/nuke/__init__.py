@@ -43,3 +43,10 @@ env = {
     "NukeVersionRelease": NUKE_VERSION_RELEASE,
     "NukeVersionString": NUKE_VERSION_STRING,
 }
+
+from ._viewer import (
+    Viewer as Viewer, ViewerProcess as ViewerProcess, ViewerWindow as ViewerWindow, activeViewer as activeViewer,
+    connectViewer as connectViewer, _default_viewer,
+)
+
+_default_viewer()

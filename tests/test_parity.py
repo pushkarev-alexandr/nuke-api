@@ -67,6 +67,35 @@ class ReferenceBehavior(unittest.TestCase):
             r["proxy_scale"].setValue(scale)
             self.assertEqual(nuke.filename(read), expected)
 
+    @unittest.skipIf(nuke.GUI, "terminal behavior")
+    def test_viewer_graph_without_window(self):
+        c = nuke.nodes.Constant()
+        c.setSelected(True)
+        v = nuke.nodes.Viewer(inputs=[c])
+        self.assertIsInstance(v, nuke.Viewer)
+        self.assertIs(nuke.selectedNode(), c)
+        self.assertIsNone(nuke.activeViewer())
+        if nuke.NUKE_VERSION_MAJOR >= 17:
+            self.assertIsNone(v.getZoomLevel())
+        self.assertEqual((v.minInputs(), v.maxInputs()), (1, 10000))
+        self.assertTrue(v.connectInput(0, c))
+        self.assertIs(v.input(1), c)
+        self.assertEqual(v.inputs(), 2)
+        self.assertFalse(v.setInput(10000, c))
+        other = nuke.createNode("Viewer", "gain 2 gamma 0.5", inpanel=False)
+        self.assertIs(other.input(0), c)
+        self.assertIs(v.input(0), c)
+        self.assertEqual(other["gamma"].value(), 0.5)
+        self.assertEqual(str(v.playbackRange()), "1-1")
+        self.assertEqual(str(v.visibleRange()), "0-0")
+        with self.assertRaisesRegex(RuntimeError, "UI side effects"):
+            nuke.connectViewer(0, c)
+        nuke.ViewerProcess.register("Test process", nuke.nodes.NoOp, ())
+        try:
+            self.assertIn("Test process", nuke.nodes.Viewer()["viewerProcess"].values())
+        finally:
+            nuke.ViewerProcess.unregister("Test process")
+
     def test_write_format_controls(self):
         w = nuke.nodes.Write(file="output.exr")
         self.assertIsNone(w.knob("metadata"))

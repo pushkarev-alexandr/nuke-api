@@ -1,4 +1,164 @@
 {
+  "Viewer": {
+    "name": {
+      "type": "String_Knob",
+      "label": "",
+      "default": "Viewer1"
+    },
+    "selected": {
+      "type": "Boolean_Knob",
+      "label": "",
+      "default": false
+    },
+    "label": {
+      "type": "Multiline_Eval_String_Knob",
+      "label": "Label",
+      "default": ""
+    },
+    "frame": {
+      "type": "Array_Knob",
+      "label": "INVISIBLE",
+      "default": 0.0
+    },
+    "frame_range": {
+      "type": "EvalString_Knob",
+      "label": "",
+      "default": ""
+    },
+    "frame_range_lock": {
+      "type": "Boolean_Knob",
+      "label": "@FrameRangeLock",
+      "default": false
+    },
+    "frame_increment": {
+      "type": "Array_Knob",
+      "label": "&lt;&lt; &gt;&gt; increment",
+      "default": 10.0
+    },
+    "fps": {
+      "type": "Array_Knob",
+      "label": "INVISIBLE",
+      "default": 24.0
+    },
+    "view": {
+      "type": "Array_Knob",
+      "label": "INVISIBLE",
+      "default": 0.0
+    },
+    "show_timecode": {
+      "type": "Boolean_Knob",
+      "label": "INVISIBLE",
+      "default": false
+    },
+    "input_number": {
+      "type": "Array_Knob",
+      "label": "INVISIBLE",
+      "default": 0.0
+    },
+    "channels": {
+      "type": "Channel_Knob",
+      "label": "",
+      "default": "rgba"
+    },
+    "gain": {
+      "type": "Array_Knob",
+      "label": "",
+      "default": 1.0
+    },
+    "gamma": {
+      "type": "Array_Knob",
+      "label": "",
+      "default": 1.0
+    },
+    "saturation": {
+      "type": "Array_Knob",
+      "label": "",
+      "default": 1.0
+    },
+    "rgb_only": {
+      "type": "Boolean_Knob",
+      "label": "apply LUT to color channels only",
+      "default": false
+    },
+    "downrez": {
+      "type": "Enumeration_Knob",
+      "label": "",
+      "default": "1",
+      "values": [
+        "1\t1:1",
+        "2\t1:2",
+        "4\t1:4",
+        "8\t1:8",
+        "16\t1:16",
+        "32\t1:32"
+      ]
+    },
+    "ignore_pixel_aspect": {
+      "type": "Boolean_Knob",
+      "label": "ignore pixel aspect",
+      "default": false
+    },
+    "zoom_lock": {
+      "type": "Boolean_Knob",
+      "label": "prevent auto zoom",
+      "default": false
+    },
+    "show_overscan": {
+      "type": "Boolean_Knob",
+      "label": "show overscan",
+      "default": false
+    },
+    "overscan": {
+      "type": "Array_Knob",
+      "label": "",
+      "default": 100.0
+    },
+    "roi": {
+      "type": "BBox_Knob",
+      "label": "",
+      "default": [
+        -0.5,
+        -0.3,
+        0.5,
+        0.3
+      ]
+    },
+    "viewerProcess": {
+      "type": "Enumeration_Knob",
+      "label": "view transform",
+      "default": "sRGB",
+      "values": [
+        "None",
+        "sRGB",
+        "rec709",
+        "rec1886"
+      ]
+    },
+    "input_process_node": {
+      "type": "EvalString_Knob",
+      "label": "input process",
+      "default": "VIEWER_INPUT"
+    },
+    "input_process": {
+      "type": "Boolean_Knob",
+      "label": "@IP",
+      "default": true
+    },
+    "layer_display_style": {
+      "type": "Enumeration_Knob",
+      "label": "layer display style",
+      "default": "RGB",
+      "values": [
+        "RGB",
+        "Red",
+        "Green",
+        "Blue",
+        "Alpha",
+        "Luminance",
+        "Matte overlay"
+      ]
+    }
+  },
   "Root": {
     "format": {
       "type": "Format_Knob",

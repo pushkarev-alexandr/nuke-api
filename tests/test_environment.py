@@ -65,6 +65,47 @@ class EnvironmentTests(unittest.TestCase):
         """, mode="GUI")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_viewer_window(self):
+        result = run_python("""
+            import nuke
+            root_window = nuke.activeViewer()
+            assert isinstance(root_window, nuke.ViewerWindow)
+            group = nuke.nodes.Group()
+            with group:
+                first = nuke.nodes.Constant()
+                second = nuke.nodes.Blur()
+                nuke.connectViewer(0, first)
+                window = nuke.activeViewer()
+                assert window.node().parent() is group
+                nuke.connectViewer(3, second)
+                assert window.activeInput() == 3 and window.node().input(3) is second
+                window.activateInput(0, secondary=True)
+                assert window.activeInput(True) == 0
+                nuke.connectViewer(3, None)
+                assert window.node().input(3) is second
+                try:
+                    window.activateInput(1)
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError("disconnected Viewer input accepted")
+                assert window.showOverlay(False) and not window.isOverlayShown()
+                assert not window.showOverlay(False)
+                box = dict(x=100, y=20, r=400, t=500)
+                window.node().setRoi(box)
+                assert window.node().roi() == box
+                nuke.frame(22)
+                assert window.node()["frame"].value() == 22
+                nuke.root()["views"].fromScript("left #ffffff\\nright #ffffff")
+                assert window.setView("right") and window.view() == "right"
+                assert window.nextView() and window.view() == "left"
+            nuke.delete(group)
+            assert nuke.activeViewer() is root_window
+            nuke.scriptClear()
+            assert nuke.activeViewer().node() is nuke.toNode("Viewer1")
+        """, mode="GUI", version="15.1v10")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_temp_dir_at_import(self):
         for configured in (False, True):
             with self.subTest(configured=configured):

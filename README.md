@@ -200,6 +200,31 @@ print(read["colorspace"].values())
 
 Each profile preserves its Nuke build's menu order, role names, labels, and aliases. After a configuration change, new Read and Write nodes use the updated project menu. In the tested terminal workflow, existing nodes retain their original menus. This release covers built-in configurations. Loading custom `.ocio` files and applying color transforms are outside its scope.
 
+## Viewer
+
+Both creation paths support `Viewer`. In terminal mode `nuke.activeViewer()`
+returns `None` and `nuke.connectViewer()` raises a UI-side-effects error, as in
+Nuke. Use `viewer.setInput(index, source)` to replace an input or
+`viewer.connectInput(index, source)` to use the next available slot.
+
+In GUI mode the offline project starts with a Viewer1 and tracks Viewer panels
+in memory. For example:
+
+```python
+source = nuke.nodes.Constant()
+nuke.connectViewer(2, source)
+window = nuke.activeViewer()
+assert window.node().input(window.activeInput()) is source
+window.node()["gain"].setValue(1.5)
+```
+
+ViewerWindow supports A/B input selection, view switching, overlay state and
+basic frame controls. Viewer nodes expose frame ranges, ROI, zoom and common
+display knobs including channels, gain, gamma, saturation and viewerProcess.
+ViewerProcess supports registering, listing and unregistering process names.
+Pixel display, GPU process execution, automatic playback and 3D interaction
+are outside the offline implementation.
+
 ## Menus
 
 In GUI mode on Nuke 16 and 17 profiles, `nuke.menu(name)` returns a persistent
