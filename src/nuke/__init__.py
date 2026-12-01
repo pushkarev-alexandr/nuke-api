@@ -10,7 +10,7 @@ from . import nodes as nodes
 from ._graph import (
     Group as Group, Node as Node, Root as Root, allNodes as allNodes,
     createNode as createNode, frame as frame, root as root, scriptClear as scriptClear,
-    selectedNode as selectedNode, selectedNodes as selectedNodes, toNode as toNode,
+    selectedNode as selectedNode, selectedNodes as selectedNodes, toNode as toNode, views as views,
 )
 from ._exceptions import CancelledError as CancelledError, ColorspaceLookupError as ColorspaceLookupError
 from ._gui import ask as ask, askWithCancel as askWithCancel, getInput as getInput, message as message

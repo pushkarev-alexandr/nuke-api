@@ -1,4 +1,6 @@
 """Nuke filename lookup for root-graph file nodes."""
+import ast
+import math
 import operator
 import os
 import posixpath
@@ -11,8 +13,40 @@ from ._tcl import _evaluation_frame
 REPLACE = 1
 
 
+_ARITHMETIC = {
+    ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+    ast.Div: operator.truediv, ast.Mod: operator.mod, ast.Pow: math.pow,
+}
+
+
+def _frame_expression(expression: str, variables: dict[str, int]) -> int:
+    def number(term: ast.AST) -> float:
+        if isinstance(term, ast.Constant) and type(term.value) in (float, int):
+            return float(term.value)
+        if isinstance(term, ast.Name) and term.id in variables:
+            return variables[term.id]
+        if isinstance(term, ast.UnaryOp) and isinstance(term.op, (ast.UAdd, ast.USub)):
+            value = number(term.operand)
+            return -value if isinstance(term.op, ast.USub) else value
+        if isinstance(term, ast.BinOp) and type(term.op) in _ARITHMETIC:
+            return _ARITHMETIC[type(term.op)](number(term.left), number(term.right))
+        raise NotImplementedError(f"Unsupported Read frame expression: {expression!r}")
+
+    return math.floor(number(ast.parse(expression, mode="eval").body))
+
+
 def _read_frame(node: Node, current: int) -> int:
     first, last = node["first"].value(), node["last"].value()
+    text = node["frame"].value()
+    if text:
+        mode = node["frame_mode"].value()
+        if mode == "expression":
+            current = _frame_expression(text.strip(), {"frame": current, "first": first, "last": last})
+        else:
+            # Nuke reads the leading signed integer in start-at and offset mode.
+            match = re.match(r"\s*([+-]?[0-9]+)", text)
+            amount = int(match[1]) if match else 0
+            current += first - amount if mode == "start at" else amount
     if first <= current <= last:
         return current
     mode = node["before" if current < first else "after"].value()

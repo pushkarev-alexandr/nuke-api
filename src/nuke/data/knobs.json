@@ -1,5 +1,11 @@
 {
   "Root": {
+    "views": {
+      "type": "List_Knob",
+      "label": "",
+      "default": 0.0,
+      "default_script": "main #ffffff"
+    },
     "project_directory": {
       "type": "File_Knob",
       "label": "project directory",
@@ -61,6 +67,39 @@
     }
   },
   "Read": {
+    "frame_mode": {
+      "type": "Enumeration_Knob",
+      "label": "Frame",
+      "default": "expression",
+      "values": ["expression", "start at", "offset"]
+    },
+    "frame": {
+      "type": "String_Knob",
+      "label": "",
+      "default": ""
+    },
+    "localizationPolicy": {
+      "type": "Enumeration_Knob",
+      "label": "Localization Policy",
+      "default": "fromAutoLocalizePath",
+      "values": ["on", "fromAutoLocalizePath\tfrom auto-localize path", "onDemand\ton demand", "off"]
+    },
+    "on_error": {
+      "type": "Enumeration_Knob",
+      "label": "Missing Frames",
+      "default": "error",
+      "values": ["error", "black", "checkerboard", "nearest frame"]
+    },
+    "premultiplied": {
+      "type": "Boolean_Knob",
+      "label": "Premultiplied",
+      "default": false
+    },
+    "auto_alpha": {
+      "type": "Boolean_Knob",
+      "label": "Auto Alpha",
+      "default": false
+    },
     "proxy": {
       "type": "File_Knob",
       "label": "Proxy",

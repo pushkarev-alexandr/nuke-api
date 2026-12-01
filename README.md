@@ -155,7 +155,11 @@ assert nuke.filename(read) == "Z:/show/shot/plates/shot.######.exr"
 assert nuke.filename(read, nuke.REPLACE) == "Z:/show/shot/plates/shot.001012.exr"
 ```
 
-For Read nodes the replacement frame follows the configured frame range and before/after mode. Resolution uses the main view and the library's supported Tcl substitutions. Custom filename filters, additional views, and Read retiming expressions are outside the current scope.
+For Read nodes, filename lookup applies `frame_mode` and `frame` before the frame range and before/after rules. Use `start at` to place the first source frame on the timeline, or `offset` to add a signed frame offset. In `expression` mode, an empty string uses the current frame. The evaluator supports numeric constants, `frame`, `first`, `last`, parentheses and arithmetic (`+`, `-`, `*`, `/`, `%`, `**`). Filename resolution uses the main view and the library's supported Tcl substitutions.
+
+Read nodes also expose `localizationPolicy`, `on_error`, `premultiplied`, and `auto_alpha` as in-memory settings for scripts that inspect or configure footage.
+
+`nuke.views()` returns a fresh list of project view names in order. A new project starts with `["main"]`. For stereo, set `nuke.root()["views"].fromScript("left #ff0000\nright #00ff00")` and `nuke.views()` will return `["left", "right"]`.
 
 ## Project colorspaces
 

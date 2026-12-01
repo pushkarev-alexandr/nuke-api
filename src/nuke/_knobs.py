@@ -55,6 +55,18 @@ class Knob:
         return self.setValue(text)
 
 
+class List_Knob(Knob):
+    """A list control exposes its rows through the script representation."""
+    _text = ""
+
+    def toScript(self) -> str:
+        return self._text
+
+    def fromScript(self, text: str) -> bool:
+        self._text = text
+        return True
+
+
 class String_Knob(Knob):
     def __init__(self, name: str, label: str | None = None):
         super().__init__(name, label)

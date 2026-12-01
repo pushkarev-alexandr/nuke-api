@@ -41,6 +41,52 @@ class ReferenceBehavior(unittest.TestCase):
         if not nuke.GUI:
             self.assertIsNone(nuke.askWithCancel("Proceed?"))
 
+    def test_read_settings_and_retiming(self):
+        read = nuke.nodes.Read(file="plates/a.%04d.exr", first=1001, last=1010)
+        settings = {
+            "frame_mode": ("Enumeration_Knob", "expression", "start at"),
+            "frame": ("String_Knob", "", "2"),
+            "localizationPolicy": ("Enumeration_Knob", "fromAutoLocalizePath", "onDemand"),
+            "on_error": ("Enumeration_Knob", "error", "nearest frame"),
+            "premultiplied": ("Boolean_Knob", False, True),
+            "auto_alpha": ("Boolean_Knob", False, True),
+        }
+        for key, (kind, default, value) in settings.items():
+            knob = read[key]
+            self.assertEqual((knob.Class(), knob.value()), (kind, default))
+            knob.setValue(value)
+            saved = knob.toScript()
+            knob.setValue(default)
+            knob.fromScript(saved)
+            self.assertEqual(knob.value(), value)
+        for mode, value, timeline, source in (
+            ("start at", "2", 5, 1004),
+            ("offset", "-2", 1005, 1003),
+            ("expression", "first + (frame - 2) / 2", 7, 1003),
+            ("expression", "last + 2", 7, 1010),
+            ("expression", "", 1006, 1006),
+        ):
+            with self.subTest(mode=mode, value=value):
+                read["frame_mode"].setValue(mode)
+                read["frame"].setValue(value)
+                nuke.frame(timeline)
+                self.assertEqual(nuke.filename(read, nuke.REPLACE), f"plates/a.{source}.exr")
+
+    def test_project_views(self):
+        names = nuke.views()
+        self.assertEqual(names, ["main"])
+        names.clear()
+        self.assertEqual(nuke.views(), ["main"])
+        knob = nuke.root()["views"]
+        knob.fromScript("right #00ff00\nleft #ff0000")
+        self.assertEqual(nuke.views(), ["right", "left"])
+        nuke.tcl("knob", "root.views", "{{camera left} red} {right blue}")
+        self.assertEqual(nuke.views(), ["camera left", "right"])
+        knob.fromScript("")
+        self.assertEqual(nuke.views(), [])
+        nuke.scriptClear()
+        self.assertEqual(nuke.views(), ["main"])
+
     def test_root_proxy_and_frame(self):
         root = nuke.root()
         self.assertFalse(root.proxy())

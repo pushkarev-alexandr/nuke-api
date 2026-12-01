@@ -5,7 +5,7 @@ from pathlib import PurePath
 from typing import TYPE_CHECKING, Any, Literal, overload
 
 if TYPE_CHECKING:
-    from .nodes import _BlurNode, _FileNode
+    from .nodes import _BlurNode, _FileNode, _ReadNode
 
 from . import _knobs as knobs
 from . import _runtime as profile
@@ -33,6 +33,8 @@ class Node:
             else:
                 knob = knob_type(key, spec["label"])
             knob.setValue(name if key == "name" and node_class != "Root" else spec["default"])
+            if "default_script" in spec:
+                knob.fromScript(spec["default_script"])
             self.addKnob(knob)
 
     def Class(self) -> str:
@@ -215,6 +217,22 @@ def root() -> Root:
     return _root
 
 
+def views() -> list[str]:
+    from ._tcl import split_list
+
+    names: list[str] = []
+    for line in root()["views"].toScript().splitlines():
+        line = line.strip()
+        # NK accepts both plain rows and multiple braced rows on one line.
+        rows = split_list(line) if line.startswith("{") else (line,)
+        for row in rows:
+            fields = split_list(row)
+            if fields:
+                name = fields[0]
+                names.append(name if name not in names else "")
+    return names
+
+
 def frame(f: int | None = None) -> int:
     if f is not None:
         _root.setFrame(int(f))
@@ -306,7 +324,11 @@ def _make_node(node_class: str, inputs=(), **options: Any) -> Node:
 
 
 @overload
-def createNode(node: Literal["Read", "Write"], knobs: str = "", inpanel: bool = True) -> _FileNode: ...
+def createNode(node: Literal["Read"], knobs: str = "", inpanel: bool = True) -> _ReadNode: ...
+
+
+@overload
+def createNode(node: Literal["Write"], knobs: str = "", inpanel: bool = True) -> _FileNode: ...
 
 
 @overload
@@ -355,4 +377,6 @@ def scriptClear() -> None:
     _root._frame = int(_root._frame != 0)
     for key, schema in profile.knobs["Root"].items():
         _root[key].setValue(schema["default"])
+        if "default_script" in schema:
+            _root[key].fromScript(schema["default_script"])
     _root._restored = True
