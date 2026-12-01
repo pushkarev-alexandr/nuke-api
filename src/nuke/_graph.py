@@ -175,9 +175,23 @@ class Root(Group):
     def fps(self) -> float:
         return self["fps"].value()
 
+    def proxy(self) -> bool:
+        return self["proxy"].value()
+
+    def setProxy(self, b: object, /) -> None:
+        self["proxy"].setValue(b)
+
+    def setFrame(self, n: float, /) -> None:
+        knob = self["frame"]
+        knob.setValue(n)
+        # At startup the knob displays frame 1 while the current frame is 0.
+        self._frame = int(knob.value())
+
     def _knob_changed(self, knob: knobs.Knob) -> None:
         if knob.name() == "colorManagement" and knob.value() == "Nuke":
             self._restored = True
+        elif knob.name() == "frame":
+            self._frame = int(knob.value())
 
     def _colorspaces(self) -> list[str]:
         if self["colorManagement"].value() == "Nuke":
@@ -200,7 +214,7 @@ def root() -> Root:
 
 def frame(f: int | None = None) -> int:
     if f is not None:
-        _root._frame = int(f)
+        _root.setFrame(int(f))
     return _root._frame
 
 

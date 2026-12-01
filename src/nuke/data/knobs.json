@@ -1,5 +1,15 @@
 {
   "Root": {
+    "proxy": {
+      "type": "Boolean_Knob",
+      "label": "",
+      "default": false
+    },
+    "frame": {
+      "type": "_FrameKnob",
+      "label": "",
+      "default": 1.0
+    },
     "name": {
       "type": "File_Knob",
       "label": "",

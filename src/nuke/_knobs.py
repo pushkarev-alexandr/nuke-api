@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import operator
+from ctypes import c_float
 import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
@@ -145,6 +146,17 @@ class Array_Knob(Knob):
 
     def fromScript(self, text: str) -> Any:
         return self.setValue(float(text))
+
+
+class _FrameKnob(Array_Knob):
+    def Class(self) -> str:
+        return "Array_Knob"
+
+    def setValue(self, value: float) -> bool:
+        # Nuke converts through single precision to a signed 32-bit frame.
+        number = c_float(value).value
+        frame = int(number) if -(2**31) <= number < 2**31 else -(2**31)
+        return self._assign(float(frame))
 
 
 class Double_Knob(Array_Knob):

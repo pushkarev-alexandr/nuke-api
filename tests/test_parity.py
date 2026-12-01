@@ -16,6 +16,24 @@ class ReferenceBehavior(unittest.TestCase):
     def setUp(self):
         nuke.scriptClear()
 
+    def test_root_proxy_and_frame(self):
+        root = nuke.root()
+        self.assertFalse(root.proxy())
+        self.assertIsNone(root.setProxy(True))
+        self.assertIs(root["proxy"].value(), True)
+        nuke.tcl("knob", "root.proxy", "false")
+        self.assertFalse(root.proxy())
+        self.assertIsNone(root.setFrame(-3.9))
+        self.assertEqual(nuke.frame(), -3)
+        self.assertEqual(root["frame"].value(), -3.0)
+        nuke.frame(1001)
+        self.assertEqual(root["frame"].value(), 1001.0)
+        root["frame"].setValue(12)
+        self.assertEqual(nuke.frame(), 12)
+        root.setProxy(True)
+        nuke.scriptClear()
+        self.assertFalse(root.proxy())
+
     def test_preferences_lookup(self):
         prefs = nuke.toNode("preferences")
         self.assertEqual(prefs.Class(), "Preferences")

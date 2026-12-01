@@ -200,6 +200,8 @@ if panel.show():
 
 ## Verified behavior
 
+`nuke.root().proxy()` reads the root's proxy flag and `setProxy(True)` enables it. Both methods use the same value as `root["proxy"]` when `root = nuke.root()`. Use `root.setFrame(1001)` to change the current frame read by `nuke.frame()` and `root["frame"].value()`.
+
 | Area | Behavior checked |
 | --- | --- |
 | Graph | `root()`, Read, Blur, and Write creation, explicit input connections, chains and branches, disconnection, cycle prevention, and lookup after renaming |
