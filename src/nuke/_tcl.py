@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from contextvars import ContextVar
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
@@ -88,9 +89,13 @@ def _selected_nodes() -> str:
     return " ".join(map(_handle, selected))
 
 
+_evaluation_frame: ContextVar[int | None] = ContextVar("evaluation_frame", default=None)
+
+
 def _frame(value: str | None = None) -> str:
     if value is None:
-        return str(graph.frame())
+        current = _evaluation_frame.get()
+        return str(graph.frame() if current is None else current)
     graph.frame(int(value))
     return ""
 

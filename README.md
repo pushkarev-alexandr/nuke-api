@@ -141,6 +141,22 @@ Use `prefs["localCachePath"].evaluate()` to resolve the localization directory. 
 
 On Windows, the first import sets `HOME` to the user's home directory if the variable is missing. An existing `HOME` value takes precedence.
 
+## Resolving Read and Write filenames
+
+`nuke.filename(node)` chooses the file or proxy path using the root proxy flag and preserves the sequence pattern as entered. A relative path is resolved against `project_directory` on the root. When that knob is empty, the path stays relative. Resolution works for paths to files that have yet to be created.
+
+```python
+import nuke
+
+nuke.root()["project_directory"].setValue("Z:/show/shot")
+read = nuke.nodes.Read(file="./plates/shot.######.exr", first=1001, last=1050)
+nuke.frame(1012)
+assert nuke.filename(read) == "Z:/show/shot/plates/shot.######.exr"
+assert nuke.filename(read, nuke.REPLACE) == "Z:/show/shot/plates/shot.001012.exr"
+```
+
+For Read nodes the replacement frame follows the configured frame range and before/after mode. Resolution uses the main view and the library's supported Tcl substitutions. Custom filename filters, additional views, and Read retiming expressions are outside the current scope.
+
 ## Project colorspaces
 
 Configure the Root node before creating Read or Write nodes. In this example, index `0` selects the first built-in OCIO configuration for the chosen Nuke version. To select by name, use the identifier before the first tab in the menu entry.
@@ -179,7 +195,9 @@ if nuke.GUI:
     dialog.exec()
 ```
 
-GUI mode also provides `nuke.message()`, `nuke.ask()`, and `nuke.getInput()`. In `terminal` mode, `message()` prints its argument, interactive dialogs raise an error, and importing the library and working with the graph require no Qt installation. The 15.1 profile supports GUI flags and graph operations. PySide2 integration is outside the scope of this release.
+GUI mode also provides `nuke.message()`, `nuke.ask()`, `nuke.askWithCancel()`, and `nuke.getInput()`. For `askWithCancel(prompt)`, Yes returns `True`, No returns `False`, and Cancel raises `nuke.CancelledError`. In terminal mode, `askWithCancel()` returns `None`, `message()` prints its argument, and dialogs requiring interaction raise an error. Terminal imports and graph operations require no Qt installation. The 15.1 profile supports GUI flags and graph operations. PySide2 integration is outside the scope of this release.
+
+Scripts can also raise or catch `nuke.ColorspaceLookupError` for colorspace lookup failures. Both public exception classes inherit directly from Python's `Exception`.
 
 ### Simple panels
 

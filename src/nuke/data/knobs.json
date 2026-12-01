@@ -1,5 +1,10 @@
 {
   "Root": {
+    "project_directory": {
+      "type": "File_Knob",
+      "label": "project directory",
+      "default": ""
+    },
     "proxy": {
       "type": "Boolean_Knob",
       "label": "",
@@ -56,6 +61,23 @@
     }
   },
   "Read": {
+    "proxy": {
+      "type": "File_Knob",
+      "label": "Proxy",
+      "default": ""
+    },
+    "before": {
+      "type": "Enumeration_Knob",
+      "label": "",
+      "default": "hold",
+      "values": ["hold", "loop", "bounce", "black"]
+    },
+    "after": {
+      "type": "Enumeration_Knob",
+      "label": "",
+      "default": "hold",
+      "values": ["hold", "loop", "bounce", "black"]
+    },
     "name": {
       "type": "String_Knob",
       "label": "",
@@ -212,6 +234,11 @@
     }
   },
   "Write": {
+    "proxy": {
+      "type": "File_Knob",
+      "label": "",
+      "default": ""
+    },
     "name": {
       "type": "String_Knob",
       "label": "",

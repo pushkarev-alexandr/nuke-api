@@ -149,6 +149,9 @@ class Root(Group):
     def __getitem__(self, key: Literal["OCIO_config", "colorManagement"]) -> knobs.Enumeration_Knob: ...
 
     @overload
+    def __getitem__(self, key: Literal["project_directory"]) -> knobs.File_Knob: ...
+
+    @overload
     def __getitem__(self, key: str) -> knobs.Knob: ...
 
     def __getitem__(self, key: str) -> knobs.Knob:

@@ -16,6 +16,31 @@ class ReferenceBehavior(unittest.TestCase):
     def setUp(self):
         nuke.scriptClear()
 
+    def test_filename_relative_sequence_and_proxy(self):
+        project = nuke.root()
+        read = nuke.nodes.Read(file="./plates/shot.######.exr", first=1001, last=1050)
+        project.setFrame(1012)
+        self.assertEqual(nuke.filename(read), "./plates/shot.######.exr")
+        project["project_directory"].setValue("Z:/show/shot")
+        self.assertEqual(nuke.filename(read), "Z:/show/shot/plates/shot.######.exr")
+        self.assertEqual(nuke.filename(read, nuke.REPLACE), "Z:/show/shot/plates/shot.001012.exr")
+        read["proxy"].setValue("../proxy/shot.%04d.exr")
+        project.setProxy(True)
+        self.assertEqual(nuke.filename(read), "Z:/show/proxy/shot.%04d.exr")
+        project.setFrame(1500)
+        self.assertEqual(nuke.filename(read, nuke.REPLACE), "Z:/show/proxy/shot.1050.exr")
+        write = nuke.nodes.Write(file="C:/out/shot.[frame].%04d.exr")
+        self.assertEqual(nuke.filename(write, nuke.REPLACE), "C:/out/shot.1500.1500.exr")
+        self.assertIsNone(nuke.filename(nuke.nodes.Blur()))
+        self.assertIsNone(nuke.filename(nuke.nodes.Read()))
+
+    def test_exceptions_and_terminal_question(self):
+        self.assertIs(nuke.CancelledError.__base__, Exception)
+        self.assertIs(nuke.ColorspaceLookupError.__base__, Exception)
+        self.assertIsNot(nuke.CancelledError, nuke.ColorspaceLookupError)
+        if not nuke.GUI:
+            self.assertIsNone(nuke.askWithCancel("Proceed?"))
+
     def test_root_proxy_and_frame(self):
         root = nuke.root()
         self.assertFalse(root.proxy())

@@ -204,7 +204,7 @@ class EnvironmentTests(unittest.TestCase):
         script = """
             import nuke, nukescripts
             from PySide6.QtCore import QTimer
-            from PySide6.QtWidgets import QApplication, QDialog, QInputDialog
+            from PySide6.QtWidgets import QApplication, QDialog, QInputDialog, QMessageBox
             app = QApplication.instance()
             assert app is not None and nuke.GUI is nuke.env["gui"] is True
             assert not app.topLevelWidgets()
@@ -220,6 +220,21 @@ class EnvironmentTests(unittest.TestCase):
                 widget.accept()
             QTimer.singleShot(0, enter_text)
             assert nuke.getInput("Description", "draft") == "approved"
+            buttons = QMessageBox.StandardButton
+            def choose(button):
+                def click():
+                    dialog = app.activeModalWidget()
+                    dialog.button(button).click()
+                QTimer.singleShot(0, click)
+                return nuke.askWithCancel("Proceed?")
+            assert choose(buttons.Yes) is True
+            assert choose(buttons.No) is False
+            try:
+                choose(buttons.Cancel)
+            except nuke.CancelledError:
+                pass
+            else:
+                raise AssertionError("Cancel should raise CancelledError")
         """
         for existing in (False, True):
             with self.subTest(existing=existing):

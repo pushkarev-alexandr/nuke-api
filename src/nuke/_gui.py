@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
+from ._exceptions import CancelledError
+
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QApplication
 
@@ -45,6 +48,20 @@ def message(prompt: str) -> None:
 def ask(prompt: str) -> bool:
     box = _widgets().QMessageBox
     return box.question(None, "Nuke", prompt) == box.StandardButton.Yes
+
+
+def askWithCancel(prompt: str) -> bool | None:
+    from ._runtime import gui
+    if not gui:
+        return None
+    box = _widgets().QMessageBox
+    buttons = box.StandardButton
+    answer = box.question(None, "Nuke", prompt, buttons.Yes | buttons.No | buttons.Cancel)
+    if answer == buttons.Yes:
+        return True
+    if answer == buttons.No:
+        return False
+    raise CancelledError()
 
 
 def getInput(prompt: str, default: str = "") -> str | None:

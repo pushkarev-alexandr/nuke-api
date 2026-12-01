@@ -6,6 +6,9 @@ import nuke
 assert_type(nuke.toNode("preferences"), nuke.Node)
 
 read = nuke.nodes.Read()
+assert_type(nuke.filename(read, nuke.REPLACE), str | None)
+assert_type(read.knob("proxy"), nuke.File_Knob)
+assert_type(nuke.root()["project_directory"], nuke.File_Knob)
 assert_type(read["file"], nuke.File_Knob)
 assert_type(read.knob("file"), nuke.File_Knob)
 assert_type(read["colorspace"], nuke.Enumeration_Knob)

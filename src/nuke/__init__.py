@@ -12,7 +12,8 @@ from ._graph import (
     createNode as createNode, frame as frame, root as root, scriptClear as scriptClear,
     selectedNode as selectedNode, selectedNodes as selectedNodes, toNode as toNode,
 )
-from ._gui import ask as ask, getInput as getInput, message as message
+from ._exceptions import CancelledError as CancelledError, ColorspaceLookupError as ColorspaceLookupError
+from ._gui import ask as ask, askWithCancel as askWithCancel, getInput as getInput, message as message
 from ._knobs import (
     Array_Knob as Array_Knob, Boolean_Knob as Boolean_Knob,
     Channel_Knob as Channel_Knob, ChannelMask_Knob as ChannelMask_Knob,
@@ -27,6 +28,7 @@ from ._knobs import (
 )
 from ._tcl import tcl as tcl
 from ._panel import Panel as Panel
+from ._filename import REPLACE as REPLACE, filename as filename
 
 env = {
     "gui": GUI,
