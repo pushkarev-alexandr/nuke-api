@@ -38,12 +38,7 @@
       "format": {
         "type": "Format_Knob",
         "label": "output format",
-        "default": [
-          2048,
-          1556,
-          1.0,
-          "2K_Super_35(full-ap)"
-        ]
+        "default": null
       },
       "resize": {
         "type": "Enumeration_Knob",
@@ -244,12 +239,7 @@
       "format": {
         "type": "Format_Knob",
         "label": "",
-        "default": [
-          2048,
-          1556,
-          1.0,
-          "2K_Super_35(full-ap)"
-        ]
+        "default": null
       },
       "channels": {
         "type": "Channel_Knob",

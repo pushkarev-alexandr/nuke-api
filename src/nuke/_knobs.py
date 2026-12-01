@@ -56,6 +56,25 @@ class Knob:
         return self.setValue(text)
 
 
+class Obsolete_Knob(Knob):
+    def getValue(self) -> float:
+        return 0.0
+
+    def setValue(self, value: Any) -> None:
+        pass
+
+    def toScript(self) -> str:
+        return ""
+
+    def fromScript(self, text: str) -> bool:
+        if self._owner is not None:
+            if self.name() == "proxy_to_format" and text in ("0", "1", "format", "scale"):
+                self._owner["proxy_type"].setValue(int(text) if text.isdigit() else text)
+            elif self.name() == "playback_fps":
+                self._owner["fps"].fromScript(text)
+        return True
+
+
 class List_Knob(Knob):
     """A list control exposes its rows through the script representation."""
     _text = ""
@@ -259,6 +278,11 @@ class Vec2_Knob(Array_Knob):
         return self.setValue(float(parts[0]) if len(parts) == 1 else parts)
 
 
+class _ProxyScaleKnob(Vec2_Knob):
+    def Class(self) -> str:
+        return "Array_Knob"
+
+
 class WH_Knob(Vec2_Knob):
     pass
 
@@ -392,30 +416,52 @@ class Format:
 
 
 class Format_Knob(Knob):
+    def value(self) -> Format:
+        if self._value is not None:
+            return self._value
+        if self._owner is not None and self._owner.Class() != "Root":
+            from ._graph import root
+            return root().format()
+        return Format(640, 480)
+
+    def actualValue(self) -> Format:
+        return self.value()
+
+    def getValue(self) -> float:
+        return 0.0
+
     def setValue(self, value):
         from ._runtime import formats
         if isinstance(value, str):
             if value not in formats:
-                raise ValueError(f"Unknown format {value!r}")
+                raise TypeError("Unrecognized format")
             width, height, aspect = formats[value]
             value = Format(width, height, aspect, value)
-        elif not isinstance(value, Format):
+        elif value is not None and not isinstance(value, Format):
             value = Format(*value)
+        if value is not None and self._value is not None and vars(value) == vars(self._value):
+            return False
         return self._assign(value)
 
     def toScript(self) -> str:
         f = self.value()
-        if f.name() == "2K_Super_35(full-ap)":
+        if self._value is None:
             return "0"
         return f"{f.width()} {f.height()} 0 0 {f.width()} {f.height()} {f.pixelAspect():g} {f.name()}".strip()
 
     def fromScript(self, text: str):
         if text == "0":
-            text = "2K_Super_35(full-ap)"
+            self._assign(None)
+            return True
         fields = text.split()
         if len(fields) >= 7:
-            return self.setValue(Format(int(fields[0]), int(fields[1]), float(fields[6]), " ".join(fields[7:])))
-        return self.setValue(text)
+            self.setValue(Format(int(fields[0]), int(fields[1]), float(fields[6]), " ".join(fields[7:])))
+        else:
+            try:
+                self.setValue(text)
+            except TypeError:
+                pass
+        return True
 
 
 class Unsigned_Knob(Array_Knob):

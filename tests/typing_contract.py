@@ -28,3 +28,7 @@ assert_type(created.knob("auto_alpha"), nuke.Boolean_Knob)
 assert_type(created["file"], nuke.File_Knob)
 assert_type(created.knob("file"), nuke.File_Knob)
 created["file"].fromUserText("plates/shot.####.exr 1001-1012")
+
+assert_type(nuke.root()["format"], nuke.Format_Knob)
+assert_type(nuke.root().knob("proxy_format"), nuke.Format_Knob)
+assert_type(nuke.root()["render_mode"], nuke.Enumeration_Knob)

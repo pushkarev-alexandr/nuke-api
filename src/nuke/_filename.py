@@ -98,13 +98,34 @@ def filename(node: Node = root(), replace: int = 0) -> str | None:
     return _filename_at(node, replace, frame(), "main")
 
 
+def _use_read_proxy() -> bool:
+    project = root()
+    setting = project["proxySetting"].value()
+    if setting in ("always", "never"):
+        return setting == "always"
+    if project["proxy_type"].value() == "format":
+        return True
+    full_width = project.format().width()
+    proxy_width = project["proxy_format"].value().width()
+    ratio = proxy_width / max(1, full_width)
+    scale = project["proxy_scale"].value(1)
+    if setting == "if nearest":
+        threshold = math.sqrt(ratio)
+        return scale >= threshold if ratio > 1 else scale <= threshold
+    return scale > 1 if ratio > 1 else scale <= ratio
+
+
 def _filename_at(node: Node, replace: int, current: int, view: str) -> str | None:
     file = node.knob("file")
     if not isinstance(file, File_Knob):
         return None
     proxy = node.knob("proxy")
     if isinstance(proxy, File_Knob) and proxy.toScript():
-        if root().proxy() or (node.Class() == "Read" and not file.toScript()):
+        if node.Class() == "Read":
+            use_proxy = not file.toScript() or (root().proxy() and _use_read_proxy())
+        else:
+            use_proxy = root().proxy()
+        if use_proxy:
             file = proxy
     if node.Class() in ("Read", "Write"):
         current = _file_frame(node, current)

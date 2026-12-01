@@ -17,7 +17,7 @@ from ._exceptions import CancelledError as CancelledError, ColorspaceLookupError
 from ._gui import ask as ask, askWithCancel as askWithCancel, getInput as getInput, message as message
 from ._knobs import (
     AColor_Knob as AColor_Knob, XY_Knob as XY_Knob, BBox_Knob as BBox_Knob,
-    Format as Format, Format_Knob as Format_Knob, ShuffleLinks as ShuffleLinks,
+    Obsolete_Knob as Obsolete_Knob, Format as Format, Format_Knob as Format_Knob, ShuffleLinks as ShuffleLinks,
     Array_Knob as Array_Knob, Boolean_Knob as Boolean_Knob,
     Channel_Knob as Channel_Knob, ChannelMask_Knob as ChannelMask_Knob,
     ColorChip_Knob as ColorChip_Knob,

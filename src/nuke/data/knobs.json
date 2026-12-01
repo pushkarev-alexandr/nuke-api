@@ -1,5 +1,74 @@
 {
   "Root": {
+    "format": {
+      "type": "Format_Knob",
+      "label": "full size format",
+      "default": "2K_Super_35(full-ap)"
+    },
+    "proxy_type": {
+      "type": "Enumeration_Knob",
+      "label": "",
+      "default": "scale",
+      "values": [
+        "format",
+        "scale"
+      ]
+    },
+    "proxy_to_format": {
+      "type": "Obsolete_Knob",
+      "label": "",
+      "default": null
+    },
+    "proxy_format": {
+      "type": "Format_Knob",
+      "label": "proxy format",
+      "default": "1K_Super_35(full-ap)"
+    },
+    "proxy_scale": {
+      "type": "_ProxyScaleKnob",
+      "label": "proxy scale",
+      "default": 0.5
+    },
+    "proxySetting": {
+      "type": "Enumeration_Knob",
+      "label": "read proxy files",
+      "default": "if larger",
+      "values": [
+        "never",
+        "if larger",
+        "if nearest",
+        "always"
+      ]
+    },
+    "lock_range": {
+      "type": "Boolean_Knob",
+      "label": "lock range",
+      "default": false
+    },
+    "frame_increment": {
+      "type": "Obsolete_Knob",
+      "label": "",
+      "default": null
+    },
+    "playback_fps": {
+      "type": "Obsolete_Knob",
+      "label": "",
+      "default": null
+    },
+    "is_live": {
+      "type": "Boolean_Knob",
+      "label": "is live group",
+      "default": false
+    },
+    "render_mode": {
+      "type": "Enumeration_Knob",
+      "label": "render mode",
+      "default": "classic",
+      "values": [
+        "top-down",
+        "classic"
+      ]
+    },
     "views": {
       "type": "List_Knob",
       "label": "",

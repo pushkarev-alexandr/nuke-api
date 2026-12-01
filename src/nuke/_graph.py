@@ -77,7 +77,7 @@ class Node:
         if cls == "Constant" or (cls == "Reformat" and self["type"].value() == "to format"):
             return self["format"].value()
         source = self._image_input()
-        f = source.format() if source else knobs.Format(2048, 1556, 1, "2K_Super_35(full-ap)")
+        f = source.format() if source else root().format()
         if cls == "Crop" and self["reformat"].value():
             x, y, r, t = self["box"].value()
             return knobs.Format(max(1, int(r-x)), max(1, int(t-y)), f.pixelAspect())
@@ -286,16 +286,55 @@ class Root(Group):
         super().__init__("Root", "")
 
     @overload
-    def __getitem__(self, key: Literal["OCIO_config", "colorManagement"]) -> knobs.Enumeration_Knob: ...
+    def __getitem__(self, key: Literal["format", "proxy_format"]) -> knobs.Format_Knob: ...
+
+    @overload
+    def __getitem__(self, key: Literal["OCIO_config", "colorManagement", "proxy_type", "proxySetting", "render_mode"]) -> knobs.Enumeration_Knob: ...
 
     @overload
     def __getitem__(self, key: Literal["project_directory"]) -> knobs.File_Knob: ...
+
+    @overload
+    def __getitem__(self, key: Literal["proxy", "lock_range", "is_live"]) -> knobs.Boolean_Knob: ...
+
+    @overload
+    def __getitem__(self, key: Literal["proxy_scale"]) -> knobs._ProxyScaleKnob: ...
+
+    @overload
+    def __getitem__(self, key: Literal["proxy_to_format", "frame_increment", "playback_fps"]) -> knobs.Obsolete_Knob: ...
 
     @overload
     def __getitem__(self, key: str) -> knobs.Knob: ...
 
     def __getitem__(self, key: str) -> knobs.Knob:
         return super().__getitem__(key)
+
+    @overload
+    def knob(self, name: Literal["format", "proxy_format"]) -> knobs.Format_Knob: ...
+
+    @overload
+    def knob(self, name: Literal["OCIO_config", "colorManagement", "proxy_type", "proxySetting", "render_mode"]) -> knobs.Enumeration_Knob: ...
+
+    @overload
+    def knob(self, name: Literal["project_directory"]) -> knobs.File_Knob: ...
+
+    @overload
+    def knob(self, name: Literal["proxy", "lock_range", "is_live"]) -> knobs.Boolean_Knob: ...
+
+    @overload
+    def knob(self, name: Literal["proxy_scale"]) -> knobs._ProxyScaleKnob: ...
+
+    @overload
+    def knob(self, name: Literal["proxy_to_format", "frame_increment", "playback_fps"]) -> knobs.Obsolete_Knob: ...
+
+    @overload
+    def knob(self, name: str) -> knobs.Knob | None: ...
+
+    def knob(self, name: str) -> knobs.Knob | None:
+        return super().knob(name)
+
+    def format(self) -> knobs.Format:
+        return self["format"].value()
 
     def name(self) -> str:
         return self["name"].value() or "Root"

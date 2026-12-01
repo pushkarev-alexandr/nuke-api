@@ -23,6 +23,50 @@ class ReferenceBehavior(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "not in GUI mode"):
                 nuke.menu(name)
 
+    def test_root_format_proxy_and_timeline(self):
+        r = nuke.root()
+        source = nuke.nodes.Constant()
+        self.assertEqual(r["format"].value().name(), "2K_Super_35(full-ap)")
+        self.assertEqual(r["proxy_format"].value().name(), "1K_Super_35(full-ap)")
+        self.assertEqual(r["proxy_type"].values(), ["format", "scale"])
+        self.assertEqual(r["proxySetting"].values(), ["never", "if larger", "if nearest", "always"])
+        self.assertEqual(r["render_mode"].values(), ["top-down", "classic"])
+        self.assertEqual(r["render_mode"].value(), "classic")
+        r["render_mode"].setValue("top-down")
+        for key in ("lock_range", "is_live"):
+            self.assertFalse(r[key].value())
+            r[key].setValue(True)
+            self.assertTrue(r[key].value())
+        for key in ("frame_increment", "playback_fps", "proxy_to_format"):
+            self.assertEqual(r[key].Class(), "Obsolete_Knob")
+            self.assertIsNone(r[key].setValue(1))
+            self.assertIsNone(r[key].value())
+            self.assertEqual(r[key].toScript(), "")
+        r["playback_fps"].fromScript("30")
+        self.assertEqual(r.fps(), 30)
+        r["proxy_to_format"].fromScript("0")
+        self.assertEqual(r["proxy_type"].value(), "format")
+        r["format"].setValue("HD_720")
+        self.assertEqual((r.width(), r.height()), (1280, 720))
+        self.assertEqual(source.format().name(), "HD_720")
+        self.assertEqual(source["format"].toScript(), "0")
+        self.assertFalse(r["format"].setValue("HD_720"))
+        self.assertEqual(nuke.tcl("knob", "root.format"), r["format"].toScript())
+        scale = r["proxy_scale"]
+        self.assertEqual((scale.Class(), scale.arraySize(), scale.value()), ("Array_Knob", 2, 0.5))
+        scale.setValue([0.25, 0.5])
+        self.assertEqual(scale.toScript(), "0.25 0.5")
+
+    def test_root_proxy_filename_settings(self):
+        r = nuke.root()
+        read = nuke.nodes.Read(file="full.exr", proxy="small.exr")
+        r.setProxy(True)
+        for setting, scale, expected in (("never", 0.5, "full.exr"), ("always", 1, "small.exr"),
+                                         ("if larger", 0.6, "full.exr"), ("if nearest", 0.6, "small.exr")):
+            r["proxySetting"].setValue(setting)
+            r["proxy_scale"].setValue(scale)
+            self.assertEqual(nuke.filename(read), expected)
+
     def test_write_format_controls(self):
         w = nuke.nodes.Write(file="output.exr")
         self.assertIsNone(w.knob("metadata"))

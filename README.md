@@ -120,6 +120,19 @@ print(nukescripts.findNextNodeName("Write"))
 
 To run the script with your footage, replace the example input path with the path to your sequence. At a breakpoint, inspect `read`, evaluate `nuke.root().nodes()`, or change knob values in the Debug Console. For Read and Write nodes, Pylance recognizes both `node["file"]` and `node.knob("file")` as `nuke.File_Knob` and offers completions for `fromUserText()`, `evaluate()`, and `setValue()`.
 
+## Project format, proxy and timeline
+
+`nuke.root()["format"]` and `proxy_format` expose the project formats.
+Set them by format name, for example `nuke.root()["format"].setValue("HD_720")`.
+Nodes using the project format follow subsequent changes. Use `proxy_type` to
+choose format or scale, and `proxy_scale` to set a uniform scale or an X/Y pair.
+`proxySetting` controls Read filename selection in proxy mode using the project
+formats. The offline library does not inspect image headers or render pixels.
+
+Root also exposes `lock_range`, `is_live` and `render_mode`. The legacy knobs
+`frame_increment`, `playback_fps` and `proxy_to_format` return `None` from
+`value()`. Script values for the latter two map to `fps` and `proxy_type`.
+
 ## User preferences
 
 The first import of `nuke` or `nukescripts` creates an in-memory copy of the user's preferences. In both terminal and GUI mode, `nuke.toNode("preferences")` returns the same node throughout the process, including after `nuke.scriptClear()`.
