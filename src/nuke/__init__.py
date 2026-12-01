@@ -30,6 +30,7 @@ from ._knobs import (
     Vec2_Knob as Vec2_Knob, WH_Knob as WH_Knob,
 )
 from ._tcl import tcl as tcl
+from ._menu import Menu as Menu, MenuItem as MenuItem, menu as menu
 from ._panel import Panel as Panel
 from ._filename import REPLACE as REPLACE, filename as filename
 from ._execute import execute as execute

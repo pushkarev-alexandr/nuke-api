@@ -17,6 +17,12 @@ class ReferenceBehavior(unittest.TestCase):
     def setUp(self):
         nuke.scriptClear()
 
+    @unittest.skipIf(nuke.GUI, "terminal behavior")
+    def test_terminal_menu(self):
+        for name in ("Nuke", "Nodes", "Unknown"):
+            with self.assertRaisesRegex(RuntimeError, "not in GUI mode"):
+                nuke.menu(name)
+
     def test_write_format_controls(self):
         w = nuke.nodes.Write(file="output.exr")
         self.assertIsNone(w.knob("metadata"))

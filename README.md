@@ -187,6 +187,29 @@ print(read["colorspace"].values())
 
 Each profile preserves its Nuke build's menu order, role names, labels, and aliases. After a configuration change, new Read and Write nodes use the updated project menu. In the tested terminal workflow, existing nodes retain their original menus. This release covers built-in configurations. Loading custom `.ocio` files and applying color transforms are outside its scope.
 
+## Menus
+
+In GUI mode on Nuke 16 and 17 profiles, `nuke.menu(name)` returns a persistent
+`Menu` for Nuke, Nodes, Viewer, Node Graph, Properties, Animation, Pane, and Axis.
+An unknown name returns `None`. Terminal mode raises `RuntimeError("not in GUI mode")`.
+
+```python
+import nuke
+
+if nuke.GUI:
+    tools = nuke.menu("Nuke").addMenu("Studio")
+    tools.addCommand("Create Blur", lambda: nuke.createNode("Blur"), "Ctrl+Alt+B")
+    nuke.menu("Nuke").findItem("Studio/Create Blur").invoke()
+```
+
+Menu paths support nested registration, lookup, removal, separators and insertion
+by index. Commands accept Python callables and script strings. Items expose a
+PySide6 `QAction` through `action()`. The offline menu tree includes common
+top-level sections and a subset of node creation shortcuts such as `Filter/Blur`.
+Built-in node commands run through the offline graph. The library does not load
+studio menu files, display a main menu bar, or emulate Nuke's undo groups,
+read-only contexts, and toolbar tags.
+
 ## PySide6
 
 For Nuke 16 and 17 profiles, install the `[gui]` extra and set `NUKE_API_MODE=GUI`. Importing the library on the main thread reuses an existing `QApplication` or creates one if needed. Your code controls when windows appear and when the event loop runs.

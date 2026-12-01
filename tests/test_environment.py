@@ -35,6 +35,36 @@ class EnvironmentTests(unittest.TestCase):
                 """))
                 self.assertEqual(result.returncode, 0, result.stderr)
 
+    @unittest.skipUnless(importlib.util.find_spec("PySide6"), "PySide6 required")
+    def test_gui_menus(self):
+        result = run_python("""
+            import nuke
+            from PySide6.QtGui import QAction
+            assert nuke.menu("Unknown") is None
+            root = nuke.menu("Nuke")
+            studio = root.addMenu("Studio")
+            calls = []
+            item = studio.addCommand("Tools/Run", lambda: calls.append(1), "Ctrl+R")
+            assert isinstance(item.action(), QAction)
+            item.action().trigger()
+            assert calls == [1] and item.shortcut() == "Ctrl+R"
+            assert nuke.menu("Nuke").findItem("Studio/Tools/Run") is item
+            item.setScript("nuke.nodes.Blur(name='MenuBlur')")
+            item.invoke()
+            assert nuke.toNode("MenuBlur") is not None
+            assert studio.addCommand("Tools/Run", "pass") is item
+            sep = studio.addSeparator(index=0)
+            assert studio.items()[0] is sep and sep.action().isSeparator()
+            assert studio.removeItem("Tools/Run") and not studio.removeItem("Tools/Run")
+            assert studio.clearMenu() and not studio.items()
+            blur = nuke.menu("Nodes").menu("Filter/Blur")
+            blur.invoke()
+            assert nuke.selectedNode().Class() == "Blur"
+            nuke.scriptClear()
+            assert root.menu("Studio") is studio
+        """, mode="GUI")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_temp_dir_at_import(self):
         for configured in (False, True):
             with self.subTest(configured=configured):
