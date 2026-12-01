@@ -50,6 +50,10 @@ knobs = _data("knobs.json")
 for _node_class, _overrides in _schema["overrides"].items():
     knobs[_node_class].update(_overrides)
 colors = _data(_schema["colors"])
+_writers = _data("write-formats.json")
+write_formats = _writers["formats"]
+for _format, _overrides in _writers["overrides"].get(str(major), {}).items():
+    write_formats[_format].update(_overrides)
 
 if os.name == "nt" and "HOME" not in os.environ:
     os.environ["HOME"] = str(Path.home())

@@ -1,0 +1,240 @@
+{
+  "formats": {
+    "dpx": {
+      "datatype": {
+        "type": "Enumeration_Knob",
+        "label": "",
+        "default": "10 bit",
+        "values": [
+          "8 bit",
+          "10 bit",
+          "12 bit",
+          "16 bit"
+        ]
+      }
+    },
+    "exr": {
+      "metadata": {
+        "type": "Enumeration_Knob",
+        "label": "",
+        "default": "default metadata",
+        "values": [
+          "no metadata",
+          "default metadata",
+          "default metadata and exr/*",
+          "all metadata except input/*",
+          "all metadata"
+        ]
+      },
+      "compression": {
+        "type": "Enumeration_Knob",
+        "label": "",
+        "default": "Zip (1 scanline)",
+        "values": [
+          "none",
+          "Zip (1 scanline)",
+          "Zip (16 scanlines)",
+          "PIZ Wavelet (32 scanlines)",
+          "RLE",
+          "B44",
+          "B44A",
+          "DWAA",
+          "DWAB"
+        ]
+      },
+      "datatype": {
+        "type": "Enumeration_Knob",
+        "label": "",
+        "default": "16 bit half",
+        "values": [
+          "16 bit half",
+          "32 bit float"
+        ]
+      },
+      "dw_compression_level": {
+        "type": "Array_Knob",
+        "label": "compression level",
+        "default": 45.0
+      }
+    },
+    "jpeg": {
+      "_jpeg_quality": {
+        "type": "Array_Knob",
+        "label": "quality",
+        "default": 0.75
+      }
+    },
+    "mov": {
+      "mov64_format": {
+        "type": "Enumeration_Knob",
+        "label": "",
+        "default": "default",
+        "values": [
+          "default",
+          "avi (AVI (Audio Video Interleaved))",
+          "mov (QuickTime / MOV)",
+          "mp4 (MP4 (MPEG-4 Part 14))",
+          "mpeg (MPEG-1 Systems / MPEG program stream)"
+        ]
+      },
+      "mov64_codec": {
+        "type": "Enumeration_Knob",
+        "label": "Codec",
+        "default": "appr",
+        "values": [
+          "",
+          "",
+          "ap4x\t\u0007",
+          "ap4h\t\u0007",
+          "apch\t\u0007",
+          "apcn\t\u0007",
+          "apcs\t\u0007",
+          "apco\t\u0007",
+          "mp1v\t\u0007",
+          "rle \tAnimation",
+          "appr\tApple ProRes",
+          "AVdn\tAvid DNxHD",
+          "AVdh\tAvid DNxHR",
+          "h264\tH.264",
+          "mjpa\tMotion JPEG A",
+          "mjpb\tMotion JPEG B",
+          "mp4v\tMPEG-4",
+          "nclc\tNotchLC",
+          "jpeg\tPhoto - JPEG",
+          "png \tPNG",
+          "v210\tUncompressed"
+        ]
+      }
+    },
+    "png": {
+      "datatype": {
+        "type": "Enumeration_Knob",
+        "label": "data type",
+        "default": "8 bit",
+        "values": [
+          "8 bit",
+          "16 bit"
+        ]
+      }
+    },
+    "sgi": {
+      "compression": {
+        "type": "Enumeration_Knob",
+        "label": "",
+        "default": "RLE",
+        "values": [
+          "none",
+          "RLE"
+        ]
+      },
+      "datatype": {
+        "type": "Enumeration_Knob",
+        "label": "data type",
+        "default": "8 bit",
+        "values": [
+          "8 bit",
+          "16 bit"
+        ]
+      }
+    },
+    "targa": {
+      "compression": {
+        "type": "Enumeration_Knob",
+        "label": "",
+        "default": "RLE",
+        "values": [
+          "none",
+          "RLE"
+        ]
+      }
+    },
+    "tiff": {
+      "compression": {
+        "type": "Enumeration_Knob",
+        "label": "",
+        "default": "Deflate",
+        "values": [
+          "none",
+          "PackBits",
+          "LZW",
+          "Deflate"
+        ]
+      },
+      "datatype": {
+        "type": "Enumeration_Knob",
+        "label": "data type",
+        "default": "8 bit",
+        "values": [
+          "8 bit",
+          "16 bit",
+          "32 bit float"
+        ]
+      }
+    }
+  },
+  "overrides": {
+    "15": {
+      "mov": {
+        "mov64_codec": {
+          "type": "Enumeration_Knob",
+          "label": "Codec",
+          "default": "appr",
+          "values": [
+            "",
+            "",
+            "",
+            "ap4x\t\u0007",
+            "ap4h\t\u0007",
+            "apch\t\u0007",
+            "apcn\t\u0007",
+            "apcs\t\u0007",
+            "apco\t\u0007",
+            "mp1v\t\u0007",
+            "rle \tAnimation",
+            "appr\tApple ProRes",
+            "AVdn\tAvid DNxHD",
+            "AVdh\tAvid DNxHR",
+            "h264\tH.264",
+            "mjpa\tMotion JPEG A",
+            "mjpb\tMotion JPEG B",
+            "mp4v\tMPEG-4",
+            "jpeg\tPhoto - JPEG",
+            "png \tPNG",
+            "v210\tUncompressed"
+          ]
+        }
+      }
+    },
+    "16": {
+      "mov": {
+        "mov64_codec": {
+          "type": "Enumeration_Knob",
+          "label": "Codec",
+          "default": "appr",
+          "values": [
+            "",
+            "",
+            "ap4x\t\u0007",
+            "ap4h\t\u0007",
+            "apch\t\u0007",
+            "apcn\t\u0007",
+            "apcs\t\u0007",
+            "apco\t\u0007",
+            "mp1v\t\u0007",
+            "rle \tAnimation",
+            "appr\tApple ProRes",
+            "AVdn\tAvid DNxHD",
+            "AVdh\tAvid DNxHR",
+            "h264\tH.264",
+            "mjpa\tMotion JPEG A",
+            "mjpb\tMotion JPEG B",
+            "mp4v\tMPEG-4",
+            "jpeg\tPhoto - JPEG",
+            "png \tPNG",
+            "v210\tUncompressed"
+          ]
+        }
+      }
+    }
+  }
+}

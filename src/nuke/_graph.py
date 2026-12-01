@@ -5,7 +5,7 @@ from pathlib import PurePath
 from typing import TYPE_CHECKING, Any, Literal, overload
 
 if TYPE_CHECKING:
-    from .nodes import _BlurNode, _FileNode, _ReadNode
+    from .nodes import _BlurNode, _ReadNode, _WriteNode
 
 from . import _knobs as knobs
 from . import _runtime as profile
@@ -20,7 +20,10 @@ class Node:
         self._init_knobs(node_class, name)
 
     def _init_knobs(self, node_class: str, name: str) -> None:
-        for key, spec in profile.knobs[node_class].items():
+        self._add_knobs(profile.knobs[node_class], name)
+
+    def _add_knobs(self, specs: dict, name: str = "") -> None:
+        for key, spec in specs.items():
             knob_type = getattr(knobs, spec["type"])
             if knob_type is knobs.Enumeration_Knob:
                 if key == "colorspace":
@@ -32,7 +35,7 @@ class Node:
                 knob = knob_type(key, spec["label"], values)
             else:
                 knob = knob_type(key, spec["label"])
-            knob.setValue(name if key == "name" and node_class != "Root" else spec["default"])
+            knob.setValue(name if key == "name" and self._class != "Root" else spec["default"])
             if "default_script" in spec:
                 knob.fromScript(spec["default_script"])
             self.addKnob(knob)
@@ -137,6 +140,18 @@ class Node:
                 pending.extend(upstream._inputs.values())
         self._inputs[i] = node
         return True
+
+
+class _Write(Node):
+    _writer_format = " "
+
+    def _knob_changed(self, knob: knobs.Knob) -> None:
+        super()._knob_changed(knob)
+        if knob.name() == "file_type":
+            for key in profile.write_formats.get(self._writer_format, {}):
+                self._knobs.pop(key)._owner = None
+            self._writer_format = knob.value()
+            self._add_knobs(profile.write_formats.get(self._writer_format, {}))
 
 
 class Group(Node):
@@ -333,7 +348,8 @@ def _next_name(base: str) -> str:
 
 
 def _make_node(node_class: str, inputs=(), **options: Any) -> Node:
-    node = Node(node_class, _next_name(node_class))
+    node_type = _Write if node_class == "Write" else Node
+    node = node_type(node_class, _next_name(node_class))
     try:
         for key, value in options.items():
             knob = node.knob(key)
@@ -355,7 +371,7 @@ def createNode(node: Literal["Read"], knobs: str = "", inpanel: bool = True) -> 
 
 
 @overload
-def createNode(node: Literal["Write"], knobs: str = "", inpanel: bool = True) -> _FileNode: ...
+def createNode(node: Literal["Write"], knobs: str = "", inpanel: bool = True) -> _WriteNode: ...
 
 
 @overload

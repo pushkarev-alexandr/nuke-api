@@ -3,6 +3,7 @@ from __future__ import annotations
 import operator
 from ctypes import c_float
 import re
+from pathlib import PurePath
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -132,6 +133,14 @@ class File_Knob(EvalString_Knob):
     def fromUserText(self, text: str) -> None:
         suffix = re.search(r"\s+(-?\d+)(?:-(-?\d+))?$", text)
         self.setValue(text[:suffix.start()] if suffix else text)
+        if self._owner and self._owner.Class() == "Write" and self.name() in ("file", "proxy"):
+            extension = PurePath(self.toScript()).suffix.lower().lstrip(".")
+            aliases = {"jpg": "jpeg", "tif": "tiff", "mp4": "mov", "m4v": "mov",
+                       "avi": "mov", "ffmpeg": "mov", "tga": "targa", "rgb": "sgi"}
+            writer = aliases.get(extension, extension)
+            menu = self._owner["file_type"]
+            if isinstance(menu, Enumeration_Knob):
+                menu.setValue(writer if any(v.split("\t")[0] == writer for v in menu.values()) else " ")
         if suffix and suffix[2] and self._owner and self._owner.Class() == "Read":
             for key in ("first", "origfirst"):
                 self._owner[key].setValue(int(suffix[1]))

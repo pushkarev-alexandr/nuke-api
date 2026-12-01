@@ -143,6 +143,10 @@ On Windows, the first import sets `HOME` to the user's home directory if the var
 
 ## Resolving Read and Write filenames
 
+Write supports `frame_mode`, `frame`, `premultiplied`, and `create_directories`. Output numbering uses the Write frame expression or offset. In `start at` mode timeline frame 1 maps to the specified output frame. Directory creation and premultiplication are stored as settings during offline execution.
+
+Selecting a Write `file_type` installs the matching format controls. EXR exposes `metadata`, `compression`, `datatype`, and `dw_compression_level`. MOV exposes `mov64_format` and `mov64_codec`. PNG and TIFF have their own datatype menus, TIFF also has compression, and JPEG exposes `_jpeg_quality`. Switching writers removes the previous controls from Python and Tcl. Switching back creates fresh controls with their defaults. Look up format knobs after selecting the writer. Calling `fromUserText()` on the file or proxy knob selects the writer from the extension. Assigning a path with `setValue()` preserves the current writer.
+
 `nuke.execute(write, first, last, incr=1)` simulates a Write over an inclusive integer frame range. It accepts a node or its name and defaults to the Root frame range. It evaluates output paths for the requested project views, respects the Write frame limits, and reports missing output names and disconnected inputs. With `continueOnError=True`, execution continues after a frame error and raises the last error. A successful call returns `None` and preserves the timeline frame. The simulation creates no files and does not render upstream pixels.
 
 Use `nuke.execute(write, ranges)` for a discontinuous frame selection. For example, `nuke.FrameRanges("1001-1003 1010 1020-1024x2").toFrameList()` returns `[1001, 1002, 1003, 1010, 1020, 1022, 1024]`. Iterating a collection yields individual `FrameRange` objects. Iterating each range yields its frames in order, including for descending ranges. Overlaps are preserved until `compact()` sorts and groups the unique frames.

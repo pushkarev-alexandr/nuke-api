@@ -273,6 +273,31 @@
     }
   },
   "Write": {
+    "frame": {
+      "type": "String_Knob",
+      "label": "",
+      "default": ""
+    },
+    "frame_mode": {
+      "type": "Enumeration_Knob",
+      "label": "frame",
+      "default": "expression",
+      "values": [
+        "expression",
+        "start at",
+        "offset"
+      ]
+    },
+    "premultiplied": {
+      "type": "Boolean_Knob",
+      "label": "",
+      "default": false
+    },
+    "create_directories": {
+      "type": "Boolean_Knob",
+      "label": "create directories",
+      "default": false
+    },
     "proxy": {
       "type": "File_Knob",
       "label": "",

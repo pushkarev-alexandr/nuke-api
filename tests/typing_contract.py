@@ -14,6 +14,8 @@ assert_type(read.knob("file"), nuke.File_Knob)
 assert_type(read["colorspace"], nuke.Enumeration_Knob)
 assert_type(nuke.root()["OCIO_config"], nuke.Enumeration_Knob)
 assert_type(nuke.nodes.Blur()["size"], nuke.WH_Knob)
+assert_type(nuke.nodes.Write().knob("compression"), nuke.Enumeration_Knob | None)
+assert_type(nuke.createNode("Write")["dw_compression_level"], nuke.Array_Knob)
 
 read.knob("file").fromUserText("plate.####.exr 1-10")
 

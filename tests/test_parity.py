@@ -17,6 +17,51 @@ class ReferenceBehavior(unittest.TestCase):
     def setUp(self):
         nuke.scriptClear()
 
+    def test_write_format_controls(self):
+        w = nuke.nodes.Write(file="output.exr")
+        self.assertIsNone(w.knob("metadata"))
+        self.assertFalse(w["create_directories"].value())
+        self.assertFalse(w["premultiplied"].value())
+        w["file"].fromUserText("output.exr")
+        self.assertEqual(w["metadata"].value(), "default metadata")
+        self.assertEqual(w["dw_compression_level"].value(), 45)
+        w["metadata"].setValue("all metadata")
+        w["compression"].setValue("DWAA")
+        w["dw_compression_level"].setValue(60)
+        w["file"].setValue("other.png")
+        self.assertEqual(w["compression"].value(), "DWAA")
+        old = w["datatype"]
+        nuke.tcl("knob", w.name() + ".file_type", "png")
+        self.assertIsNone(w.knob("compression"))
+        self.assertNotIn("metadata", w.knobs())
+        with self.assertRaises(NameError):
+            w["dw_compression_level"]
+        self.assertEqual(w["datatype"].values(), ["8 bit", "16 bit"])
+        self.assertIsNot(old, w["datatype"])
+        w["file_type"].setValue("exr")
+        self.assertEqual(w["compression"].value(), "Zip (1 scanline)")
+        self.assertEqual(w["dw_compression_level"].value(), 45)
+        w["file_type"].setValue("tiff")
+        self.assertEqual(w["compression"].value(), "Deflate")
+        self.assertIn("32 bit float", w["datatype"].values())
+        w["proxy"].fromUserText("proxy.jpg")
+        self.assertEqual(w["_jpeg_quality"].value(), 0.75)
+        w["file_type"].setValue("mov")
+        w["mov64_format"].setValue("mp4 (MP4 (MPEG-4 Part 14))")
+        w["mov64_codec"].setValue("h264")
+        self.assertEqual(w["mov64_codec"].value(), "h264")
+        self.assertIsNone(w.knob("_jpeg_quality"))
+
+    def test_write_frame_numbering(self):
+        w = nuke.nodes.Write(file="out.[frame].####.exr")
+        nuke.frame(15)
+        for mode, text, number in (("start at", "1001", 1015), ("offset", "-4", 11),
+                                   ("expression", "frame * 2", 30), ("expression", "-2.9", -2)):
+            w["frame_mode"].setValue(mode)
+            w["frame"].setValue(text)
+            self.assertEqual(nuke.filename(w, nuke.REPLACE), f"out.{number}.{number:04d}.exr")
+        self.assertEqual(nuke.frame(), 15)
+
     def test_delete_node(self):
         source = nuke.nodes.Read()
         mask = nuke.nodes.Read()

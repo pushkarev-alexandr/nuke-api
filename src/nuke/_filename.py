@@ -19,7 +19,7 @@ _ARITHMETIC = {
 }
 
 
-def _frame_expression(expression: str, variables: dict[str, int]) -> int:
+def _frame_expression(expression: str, variables: dict[str, int]) -> float:
     def number(term: ast.AST) -> float:
         if isinstance(term, ast.Constant) and type(term.value) in (float, int):
             return float(term.value)
@@ -30,23 +30,28 @@ def _frame_expression(expression: str, variables: dict[str, int]) -> int:
             return -value if isinstance(term.op, ast.USub) else value
         if isinstance(term, ast.BinOp) and type(term.op) in _ARITHMETIC:
             return _ARITHMETIC[type(term.op)](number(term.left), number(term.right))
-        raise NotImplementedError(f"Unsupported Read frame expression: {expression!r}")
+        raise NotImplementedError(f"Unsupported frame expression: {expression!r}")
 
-    return math.floor(number(ast.parse(expression, mode="eval").body))
+    return number(ast.parse(expression, mode="eval").body)
 
 
-def _read_frame(node: Node, current: int) -> int:
+def _file_frame(node: Node, current: int) -> int:
     first, last = node["first"].value(), node["last"].value()
     text = node["frame"].value()
     if text:
         mode = node["frame_mode"].value()
         if mode == "expression":
-            current = _frame_expression(text.strip(), {"frame": current, "first": first, "last": last})
+            value = _frame_expression(text.strip(), {"frame": current, "first": first, "last": last})
+            current = int(value) if node.Class() == "Write" else math.floor(value)
         else:
             # Nuke reads the leading signed integer in start-at and offset mode.
             match = re.match(r"\s*([+-]?[0-9]+)", text)
             amount = int(match[1]) if match else 0
-            current += first - amount if mode == "start at" else amount
+            if mode == "start at":
+                amount = amount - 1 if node.Class() == "Write" else first - amount
+            current += amount
+    if node.Class() == "Write":
+        return current
     if first <= current <= last:
         return current
     mode = node["before" if current < first else "after"].value()
@@ -101,8 +106,8 @@ def _filename_at(node: Node, replace: int, current: int, view: str) -> str | Non
     if isinstance(proxy, File_Knob) and proxy.toScript():
         if root().proxy() or (node.Class() == "Read" and not file.toScript()):
             file = proxy
-    if node.Class() == "Read":
-        current = _read_frame(node, current)
+    if node.Class() in ("Read", "Write"):
+        current = _file_frame(node, current)
     token = _evaluation_frame.set(current)
     try:
         path = EvalString_Knob.evaluate(file)
