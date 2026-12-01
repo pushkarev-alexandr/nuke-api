@@ -90,6 +90,10 @@ def filename(node: Node = root(), replace: int = 0) -> str | None:
     replace = operator.index(replace)
     if not isinstance(node, Node):
         raise TypeError("expecting a Nuke node type")
+    return _filename_at(node, replace, frame(), "main")
+
+
+def _filename_at(node: Node, replace: int, current: int, view: str) -> str | None:
     file = node.knob("file")
     if not isinstance(file, File_Knob):
         return None
@@ -97,7 +101,8 @@ def filename(node: Node = root(), replace: int = 0) -> str | None:
     if isinstance(proxy, File_Knob) and proxy.toScript():
         if root().proxy() or (node.Class() == "Read" and not file.toScript()):
             file = proxy
-    current = _read_frame(node, frame()) if node.Class() == "Read" else frame()
+    if node.Class() == "Read":
+        current = _read_frame(node, current)
     token = _evaluation_frame.set(current)
     try:
         path = EvalString_Knob.evaluate(file)
@@ -112,7 +117,7 @@ def filename(node: Node = root(), replace: int = 0) -> str | None:
             if field.startswith("#"):
                 return str(current).zfill(len(field))
             if field in ("%v", "%V", "%%"):
-                return {"%v": "m", "%V": "main", "%%": "%"}[field]
+                return {"%v": view[:1], "%V": view, "%%": "%"}[field]
             return field % current
 
         path = re.sub(r"#+|%%|%[vV]|%0?\d*d", substitute, path)

@@ -2,6 +2,7 @@
 import hashlib
 import json
 import unittest
+from tempfile import TemporaryDirectory
 from pathlib import Path
 
 import nuke
@@ -15,6 +16,80 @@ def menu_digest(items):
 class ReferenceBehavior(unittest.TestCase):
     def setUp(self):
         nuke.scriptClear()
+
+    def test_delete_node(self):
+        source = nuke.nodes.Read()
+        mask = nuke.nodes.Read()
+        blur = nuke.nodes.Blur(inputs=[source, mask])
+        write = nuke.nodes.Write(inputs=[blur])
+        branch = nuke.nodes.Blur(inputs=[mask, blur])
+        name = blur.name()
+        mask.setSelected(True)
+        blur.setSelected(True)
+        self.assertIsNone(nuke.delete(blur))
+        self.assertIs(write.input(0), source)
+        self.assertIs(branch.input(1), source)
+        self.assertIs(branch.input(0), mask)
+        self.assertIsNone(nuke.toNode(name))
+        self.assertEqual(nuke.selectedNodes(), [mask])
+        with self.assertRaises(ValueError):
+            nuke.delete(blur)
+        with self.assertRaises(ValueError):
+            write.setInput(0, blur)
+        nuke.delete(source)
+        self.assertIsNone(write.input(0))
+        self.assertIsNone(branch.input(1))
+        self.assertIsNone(nuke.delete(None))
+        with self.assertRaises(TypeError):
+            nuke.delete(name)
+
+    def test_frame_ranges(self):
+        ranges = nuke.FrameRanges("7-2x-2 3 8-10")
+        self.assertEqual(ranges.toFrameList(), [7, 5, 3, 3, 8, 9, 10])
+        self.assertEqual([str(r) for r in ranges], ["7-2x-2", "3-3", "8-10"])
+        part = ranges.getRange(0)
+        self.assertEqual((part.first(), part.last(), part.increment()), (7, 2, -2))
+        self.assertEqual((part.minFrame(), part.maxFrame(), part.frames(), part.stepFrame()), (3, 7, 3, 2))
+        self.assertFalse(part.isInRange(2))
+        self.assertEqual(part.getFrame(1), 5)
+        part.setLast(1)
+        self.assertEqual(ranges.minFrame(), 3)
+        ranges.add(part)
+        self.assertEqual((ranges.size(), ranges.minFrame(), ranges.maxFrame()), (4, 1, 10))
+        ranges.compact()
+        self.assertEqual(str(ranges), "1-7x2 8-10")
+        ranges.clear()
+        self.assertIsNone(ranges.toFrameList())
+        self.assertEqual((ranges.minFrame(), ranges.maxFrame()), (-1, -1))
+        ranges.add([5, 3, 1, 10])
+        self.assertEqual(str(ranges), "5-1x-2 10-10")
+        with self.assertRaises(RuntimeError):
+            ranges.add("1-4x0")
+        self.assertEqual(ranges.size(), 2)
+
+    def test_execute_write_range(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory)
+            source = path / "pixel.gif"
+            read = nuke.nodes.Read(file=source.as_posix(), on_error="black")
+            write = nuke.nodes.Write(inputs=[read], file=(path / "out.####.png").as_posix())
+            nuke.frame(17)
+            self.assertIsNone(nuke.execute(write, 3, 1, -2))
+            self.assertIsNone(nuke.execute(write.name(), 1, 1, views=["main"]))
+            ranges = nuke.FrameRanges("1 3-5x2")
+            self.assertIsNone(nuke.execute(write, ranges, ["main"], False))
+            with self.assertRaisesRegex(RuntimeError, "Empty frame range"):
+                nuke.execute(write, nuke.FrameRanges())
+            self.assertEqual(nuke.frame(), 17)
+            with self.assertRaises(ValueError):
+                nuke.execute(write, 1, 2, 0)
+            with self.assertRaisesRegex(RuntimeError, "cannot be executed"):
+                nuke.execute(read, 1, 1)
+            write.setInput(0, None)
+            with self.assertRaisesRegex(RuntimeError, r"out\.0003\.png: Write requires an input"):
+                nuke.execute(write, 1, 3, 2, continueOnError=True)
+            with self.assertRaisesRegex(RuntimeError, r"out\.0005\.png: Write requires an input"):
+                nuke.execute(write, ranges, ["main"], True)
 
     def test_filename_relative_sequence_and_proxy(self):
         project = nuke.root()

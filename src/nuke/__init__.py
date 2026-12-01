@@ -9,7 +9,7 @@ from ._runtime import (
 from . import nodes as nodes
 from ._graph import (
     Group as Group, Node as Node, Root as Root, allNodes as allNodes,
-    createNode as createNode, frame as frame, root as root, scriptClear as scriptClear,
+    createNode as createNode, delete as delete, frame as frame, root as root, scriptClear as scriptClear,
     selectedNode as selectedNode, selectedNodes as selectedNodes, toNode as toNode, views as views,
 )
 from ._exceptions import CancelledError as CancelledError, ColorspaceLookupError as ColorspaceLookupError
@@ -29,6 +29,8 @@ from ._knobs import (
 from ._tcl import tcl as tcl
 from ._panel import Panel as Panel
 from ._filename import REPLACE as REPLACE, filename as filename
+from ._execute import execute as execute
+from ._ranges import FrameRange as FrameRange, FrameRanges as FrameRanges
 
 env = {
     "gui": GUI,

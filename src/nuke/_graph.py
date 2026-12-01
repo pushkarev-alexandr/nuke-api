@@ -37,7 +37,12 @@ class Node:
                 knob.fromScript(spec["default_script"])
             self.addKnob(knob)
 
+    def _require_attached(self) -> None:
+        if not self._attached:
+            raise ValueError("A PythonObject is not attached to a node")
+
     def Class(self) -> str:
+        self._require_attached()
         return self._class
 
     def name(self) -> str:
@@ -52,20 +57,22 @@ class Node:
         self["name"].setValue(name)
 
     def __getitem__(self, key: str) -> knobs.Knob:
-        if not self._attached:
-            raise ValueError("A PythonObject is not attached to a node")
+        self._require_attached()
         try:
             return self._knobs[key]
         except KeyError:
             raise NameError(f"knob {key} does not exist") from None
 
     def knob(self, name: str) -> knobs.Knob | None:
+        self._require_attached()
         return self._knobs.get(name)
 
     def knobs(self) -> dict[str, knobs.Knob]:
+        self._require_attached()
         return self._knobs.copy()
 
     def addKnob(self, knob: knobs.Knob) -> None:
+        self._require_attached()
         if knob.node() is not None or knob.name() in self._knobs:
             raise ValueError(f"Knob {knob.name()!r} is already attached")
         self._knobs[knob.name()] = knob
@@ -94,11 +101,13 @@ class Node:
         return bool(self["selected"].value())
 
     def input(self, i: int) -> Node | None:
+        self._require_attached()
         if i < 0:
             raise ValueError("expecting a non-negative integer value")
         return self._inputs.get(i)
 
     def inputs(self) -> int:
+        self._require_attached()
         return max(self._inputs, default=-1) + 1
 
     def minInputs(self) -> int:
@@ -108,6 +117,7 @@ class Node:
         return self.minInputs()
 
     def setInput(self, i: int, node: Node | None) -> bool:
+        self._require_attached()
         if i < 0:
             raise RuntimeError("Input index must be positive")
         if node is None:
@@ -115,6 +125,7 @@ class Node:
             return True
         if not isinstance(node, Node):
             raise TypeError("expected a Node or None")
+        node._require_attached()
         pending = [node]
         seen = set()
         while pending:
@@ -269,6 +280,22 @@ _preferences = _Preferences("Preferences", "Preferences")
 
 def allNodes(filter: str | None = None) -> list[Node]:
     return [n for n in reversed(_root._children) if not filter or n.Class() == filter]
+
+
+def delete(node: Node | None, /) -> None:
+    if node is None or node is _root or node is _preferences:
+        return
+    if not isinstance(node, Node):
+        raise TypeError("expecting a Nuke node type")
+    upstream = node.input(0)
+    _root._children.remove(node)
+    for child in _root._children:
+        for slot, source in list(child._inputs.items()):
+            if source is node:
+                child.setInput(slot, upstream)
+    node.setSelected(False)
+    node._inputs.clear()
+    node._attached = False
 
 
 def selectedNodes(filter: str | None = None) -> list[Node]:

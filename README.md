@@ -143,6 +143,10 @@ On Windows, the first import sets `HOME` to the user's home directory if the var
 
 ## Resolving Read and Write filenames
 
+`nuke.execute(write, first, last, incr=1)` simulates a Write over an inclusive integer frame range. It accepts a node or its name and defaults to the Root frame range. It evaluates output paths for the requested project views, respects the Write frame limits, and reports missing output names and disconnected inputs. With `continueOnError=True`, execution continues after a frame error and raises the last error. A successful call returns `None` and preserves the timeline frame. The simulation creates no files and does not render upstream pixels.
+
+Use `nuke.execute(write, ranges)` for a discontinuous frame selection. For example, `nuke.FrameRanges("1001-1003 1010 1020-1024x2").toFrameList()` returns `[1001, 1002, 1003, 1010, 1020, 1022, 1024]`. Iterating a collection yields individual `FrameRange` objects. Iterating each range yields its frames in order, including for descending ranges. Overlaps are preserved until `compact()` sorts and groups the unique frames.
+
 `nuke.filename(node)` chooses the file or proxy path using the root proxy flag and preserves the sequence pattern as entered. A relative path is resolved against `project_directory` on the root. When that knob is empty, the path stays relative. Resolution works for paths to files that have yet to be created.
 
 ```python
@@ -226,7 +230,7 @@ if panel.show():
 
 | Area | Behavior checked |
 | --- | --- |
-| Graph | `root()`, Read, Blur, and Write creation, explicit input connections, chains and branches, disconnection, cycle prevention, and lookup after renaming |
+| Graph | `root()`, Read, Blur, and Write creation, explicit input connections, chains and branches, disconnection, cycle prevention, and lookup after renaming. `nuke.delete(node)` removes the node from the graph and selection. Downstream connections follow its input 0, or disconnect when that input is empty. |
 | Selection | `nodes.*` preserves the current selection. `createNode()` selects the new node and connects it to the selected source when the new node accepts an input. Inserting a node also reconnects the source's downstream nodes. |
 | Knobs | Lookup by key and through `knob()`, paths containing spaces, `####` and `%04d` sequence patterns, frame ranges, scalar and two-component Blur sizes, and user-defined string knobs |
 | OCIO | Root, Read, and Write menus for each built-in configuration. Tests compare checksums of the complete menus against those captured from Nuke. |
