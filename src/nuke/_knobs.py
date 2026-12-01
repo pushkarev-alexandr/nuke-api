@@ -224,10 +224,10 @@ class Vec2_Knob(Array_Knob):
         return not isinstance(self._value, list)
 
     def setSingleValue(self, single: bool) -> bool:
-        return self.setValue(self.value(0) if single else [self.value(0), self.value(1)])
+        return self.setValue(self.value(0) if single else [self.value(i) for i in range(self.arraySize())])
 
     def value(self, index: int | None = None) -> Any:
-        if index not in (None, 0, 1):
+        if index is not None and index not in range(self.arraySize()):
             raise IndexError(index)
         if self.singleValue():
             return self._value
@@ -238,14 +238,14 @@ class Vec2_Knob(Array_Knob):
 
     def setValue(self, value: Any, index: int | None = None) -> bool:
         if isinstance(value, Sequence):
-            if len(value) != 2:
-                raise ValueError("expected two components")
+            if len(value) != self.arraySize():
+                raise ValueError(f"expected {self.arraySize()} components")
             return self._assign([float(x) for x in value])
         if index is None or (index == 0 and self.singleValue()):
             return self._assign(float(value))
-        if index not in (0, 1):
+        if index not in range(self.arraySize()):
             raise IndexError(index)
-        pair = [self.value(0), self.value(1)]
+        pair = [self.value(i) for i in range(self.arraySize())]
         pair[index] = float(value)
         return self._assign(pair)
 
@@ -261,6 +261,161 @@ class Vec2_Knob(Array_Knob):
 
 class WH_Knob(Vec2_Knob):
     pass
+
+
+class XY_Knob(Vec2_Knob):
+    def x(self) -> float:
+        return self.value(0)
+
+    def y(self) -> float:
+        return self.value(1)
+
+    def value(self, index: int | None = None) -> Any:
+        value = super().value(index)
+        return tuple(value) if isinstance(value, list) else value
+
+
+class BBox_Knob(XY_Knob):
+    def setX(self, value: float) -> None:
+        self.setValue(value, 0)
+
+    def setY(self, value: float) -> None:
+        self.setValue(value, 1)
+
+    def arraySize(self) -> int:
+        return 4
+
+    def r(self) -> float:
+        return self.value(2)
+
+    def t(self) -> float:
+        return self.value(3)
+
+    def setR(self, value: float) -> None:
+        self.setValue(value, 2)
+
+    def setT(self, value: float) -> None:
+        self.setValue(value, 3)
+
+
+class AColor_Knob(Vec2_Knob):
+    def arraySize(self) -> int:
+        return 4
+
+
+class ShuffleLinks(Knob):
+    def _channels(self, key: str) -> list[str]:
+        return layer_channels(self._owner[key].value()) if self._owner else layer_channels("rgba")
+
+    def _refresh(self):
+        sources = [self._channels("in1"), self._channels("in2")]
+        links = []
+        for i, key in enumerate(("out1", "out2")):
+            for dest in self._channels(key):
+                old = next((v for v in self._value if v[2] == dest), None) if i == 0 else None
+                if old and (old[0] == -1 or old[1] in sources[old[0]]):
+                    links.append(old)
+                else:
+                    links.append((-1, "black", dest))
+        self._assign(links)
+
+    def setValue(self, value):
+        links = list(self._value or [])
+        for mapping in value:
+            if len(mapping) == 2:
+                source, dest = mapping
+                input_ = 0 if source in self._channels("in1") else 1
+            else:
+                input_, source, dest = mapping
+            if source in ("black", "white"):
+                input_ = -1
+            elif input_ not in (0, 1) or source not in self._channels(f"in{input_ + 1}"):
+                raise RuntimeError(f'Channel "{source}" not found in input channels')
+            entry = (input_, source, dest)
+            index = next((i for i, link in enumerate(links) if link[2] == dest), None)
+            if index is not None:
+                links[index] = entry
+            elif self._owner:
+                raise RuntimeError(f'Channel "{dest}" not found in output channels')
+            else:
+                links.append(entry)
+        return self._assign(links)
+
+    def value(self):
+        return self._value.copy()
+
+    def toScript(self) -> str:
+        words = [str(len(self._value))]
+        outputs = self._channels("out1")
+        for i, (src, channel, dest) in enumerate(self._value):
+            slot = int(i >= len(outputs))
+            src_index = -1 if src == -1 else self._channels(f"in{src + 1}").index(channel)
+            words.extend(map(str, (channel, src, src_index, dest, slot, self._channels(f"out{slot + 1}").index(dest))))
+        return '"' + ' '.join(words) + '"'
+
+    def fromScript(self, text: str):
+        count, *words = text.strip('"').split()
+        if len(words) != 6 * int(count):
+            raise ValueError("Invalid Shuffle2 mappings")
+        return self._assign([(int(words[i+1]), words[i], words[i+3]) for i in range(0, len(words), 6)])
+
+
+def layer_channels(layer: str) -> list[str]:
+    rgba = ["rgba.red", "rgba.green", "rgba.blue", "rgba.alpha"]
+    if layer in ("rgba", "all"):
+        return rgba
+    if layer == "rgb":
+        return rgba[:3]
+    if layer in ("alpha", "red", "green", "blue"):
+        return ["rgba." + layer]
+    if layer in ("depth", "Z"):
+        return ["depth.Z"]
+    return [] if layer == "none" else [layer]
+
+
+class Format:
+    def __init__(self, width: int, height: int, pixelAspect: float = 1.0, name: str = ""):
+        self._width, self._height = width, height
+        self._aspect, self._name = pixelAspect, name
+
+    def width(self) -> int:
+        return self._width
+
+    def height(self) -> int:
+        return self._height
+
+    def pixelAspect(self) -> float:
+        return self._aspect
+
+    def name(self) -> str:
+        return self._name
+
+
+class Format_Knob(Knob):
+    def setValue(self, value):
+        from ._runtime import formats
+        if isinstance(value, str):
+            if value not in formats:
+                raise ValueError(f"Unknown format {value!r}")
+            width, height, aspect = formats[value]
+            value = Format(width, height, aspect, value)
+        elif not isinstance(value, Format):
+            value = Format(*value)
+        return self._assign(value)
+
+    def toScript(self) -> str:
+        f = self.value()
+        if f.name() == "2K_Super_35(full-ap)":
+            return "0"
+        return f"{f.width()} {f.height()} 0 0 {f.width()} {f.height()} {f.pixelAspect():g} {f.name()}".strip()
+
+    def fromScript(self, text: str):
+        if text == "0":
+            text = "2K_Super_35(full-ap)"
+        fields = text.split()
+        if len(fields) >= 7:
+            return self.setValue(Format(int(fields[0]), int(fields[1]), float(fields[6]), " ".join(fields[7:])))
+        return self.setValue(text)
 
 
 class Unsigned_Knob(Array_Knob):
@@ -333,6 +488,9 @@ class EditableEnumeration_Knob(Enumeration_Knob):
 
 class Channel_Knob(Knob):
     def setValue(self, value: str) -> None:
+        if self._owner and self._owner.Class() == "Copy" and self.name().startswith(("from", "to")):
+            self._assign(value.removeprefix("rgba."))
+            return
         self._assign({"rgba.alpha": "alpha", "depth.Z": "depth"}.get(value, value))
 
     def getValue(self) -> float:

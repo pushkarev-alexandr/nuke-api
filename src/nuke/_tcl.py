@@ -22,7 +22,7 @@ def _node(name: str) -> graph.Node:
     if found is not None:
         return found
     if name.startswith("node"):
-        for node in [graph.root(), graph.toNode("preferences"), *graph.allNodes()]:
+        for node in [graph.root(), graph.toNode("preferences"), *graph.allNodes(group=graph.root(), recurseGroups=True)]:
             if _handle(node) == name:
                 return node
     raise ValueError(f'Nothing is named "{name}"')
@@ -76,10 +76,11 @@ def _input(name: str, index: str, source: str | None = None) -> str:
     return ""
 
 
-def _nodes(group: str = "root") -> str:
-    if _node(group) is not graph.root():
+def _nodes(group: str | None = None) -> str:
+    parent = graph.thisGroup() if group is None else _node(group)
+    if not isinstance(parent, graph.Group):
         raise ValueError(f"{group} is not a group")
-    return " ".join(map(_handle, graph.allNodes()))
+    return " ".join(map(_handle, graph.allNodes(group=parent)))
 
 
 def _selected_nodes() -> str:

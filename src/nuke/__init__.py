@@ -9,12 +9,15 @@ from ._runtime import (
 from . import nodes as nodes
 from ._graph import (
     Group as Group, Node as Node, Root as Root, allNodes as allNodes,
+    thisGroup as thisGroup,
     createNode as createNode, delete as delete, frame as frame, root as root, scriptClear as scriptClear,
     selectedNode as selectedNode, selectedNodes as selectedNodes, toNode as toNode, views as views,
 )
 from ._exceptions import CancelledError as CancelledError, ColorspaceLookupError as ColorspaceLookupError
 from ._gui import ask as ask, askWithCancel as askWithCancel, getInput as getInput, message as message
 from ._knobs import (
+    AColor_Knob as AColor_Knob, XY_Knob as XY_Knob, BBox_Knob as BBox_Knob,
+    Format as Format, Format_Knob as Format_Knob, ShuffleLinks as ShuffleLinks,
     Array_Knob as Array_Knob, Boolean_Knob as Boolean_Knob,
     Channel_Knob as Channel_Knob, ChannelMask_Knob as ChannelMask_Knob,
     ColorChip_Knob as ColorChip_Knob,

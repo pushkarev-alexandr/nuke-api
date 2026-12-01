@@ -270,6 +270,77 @@ class ReferenceBehavior(unittest.TestCase):
         self.assertEqual((panel.title(), panel.width()), ("", 0))
         self.assertIsNone(panel.value("Shot"))
 
+    def test_standard_nodes(self):
+        names = ("Reformat", "Merge2", "Switch", "Dot", "NoOp", "Constant",
+                 "Transform", "Crop", "Grade", "Shuffle2", "Copy", "Premult",
+                 "Unpremult", "Group", "Input", "Output")
+        for cls in names:
+            with self.subTest(cls=cls):
+                nuke.scriptClear()
+                source = nuke.nodes.Constant(format="HD_1080")
+                source.setSelected(True)
+                self.assertEqual(getattr(nuke.nodes, cls)().Class(), cls)
+                self.assertEqual(nuke.selectedNodes(), [source])
+                created = nuke.createNode(cls, inpanel=False)
+                self.assertEqual(created.Class(), cls)
+                if created.maxInputs():
+                    self.assertIs(created.input(1 if cls in ("Copy", "Merge2") else 0), source)
+
+    def test_proxy_graph_and_channels(self):
+        source = nuke.nodes.Constant(format="HD_1080")
+        source.setSelected(True)
+        half = nuke.createNode("Reformat", "type scale scale 0.5", inpanel=False)
+        self.assertEqual((half.width(), half.height()), (960, 540))
+        grade = nuke.nodes.Grade(inputs=[half])
+        grade["multiply"].setValue(2, 1)
+        self.assertEqual(grade["multiply"].value(), [1., 2., 1., 1.])
+        shuffle = nuke.nodes.Shuffle2(inputs=[grade])
+        shuffle["mappings"].setValue([(0, "rgba.blue", "rgba.red")])
+        self.assertEqual(shuffle["mappings"].value()[0], (0, "rgba.blue", "rgba.red"))
+        self.assertEqual(len(shuffle["mappings"].value()), 4)
+        switch = nuke.nodes.Switch(inputs=[source, shuffle], which=1)
+        self.assertEqual(switch.width(), 960)
+        self.assertIn("rgba.alpha", switch.channels())
+
+    def test_nested_group_connections(self):
+        group = nuke.nodes.Group(name="Outer")
+        with group:
+            inlet = nuke.nodes.Input()
+            inner = nuke.nodes.Group(name="Inner")
+            with inner:
+                inp = nuke.nodes.Input()
+                dot = nuke.nodes.Dot(inputs=[inp])
+                nuke.nodes.Output(inputs=[dot])
+            inner.setInput(0, inlet)
+            out = nuke.nodes.Output(inputs=[inner])
+            self.assertIs(group.output(), out)
+            self.assertEqual(dot.fullName(), "Outer.Inner.Dot1")
+        source = nuke.nodes.Constant(format="HD_1080")
+        group.setInput(0, source)
+        self.assertEqual(group.width(), 1920)
+        self.assertIs(nuke.toNode(dot.fullName()), dot)
+        self.assertIn(dot, nuke.allNodes(group=group, recurseGroups=True))
+        nuke.delete(group)
+        self.assertIsNone(nuke.toNode("Outer.Inner.Dot1"))
+
+    def test_compositing_controls(self):
+        source = nuke.nodes.Constant(format="HD_1080")
+        transform = nuke.nodes.Transform(inputs=[source], translate="12 24", rotate=15)
+        self.assertEqual(transform["translate"].value(), (12., 24.))
+        cropped = nuke.nodes.Crop(inputs=[transform], box="10 20 330 200", reformat=True)
+        self.assertEqual((cropped.width(), cropped.height()), (320, 180))
+        straight = nuke.nodes.Unpremult(inputs=[cropped])
+        grade = nuke.nodes.Grade(inputs=[straight], mix=0.5)
+        premult = nuke.nodes.Premult(inputs=[grade])
+        merge = nuke.nodes.Merge2(inputs=[source, premult], operation="plus")
+        self.assertIs(merge.input(1), premult)
+        copy = nuke.nodes.Copy(inputs=[source, merge], from0="rgba.red", to0="rgba.alpha")
+        self.assertEqual((copy["from0"].value(), copy["to0"].value()), ("red", "alpha"))
+        control = nuke.nodes.NoOp(inputs=[copy])
+        control.addKnob(nuke.String_Knob("shot"))
+        nuke.tcl("knob", control.fullName() + ".shot", "sh010")
+        self.assertEqual(control["shot"].value(), "sh010")
+
     def test_node_creation_and_insertion(self):
         read = nuke.createNode("Read", "name Plate", False)
         blur = nuke.nodes.Blur()

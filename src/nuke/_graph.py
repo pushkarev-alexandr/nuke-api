@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from contextvars import ContextVar
 from pathlib import PurePath
 from typing import TYPE_CHECKING, Any, Literal, overload
 
@@ -15,6 +16,7 @@ class Node:
     def __init__(self, node_class: str, name: str):
         self._class = node_class
         self._attached = True
+        self._parent: Group | None = None
         self._inputs: dict[int, Node] = {}
         self._knobs: dict[str, knobs.Knob] = {}
         self._init_knobs(node_class, name)
@@ -52,11 +54,73 @@ class Node:
         return self["name"].value()
 
     def fullName(self) -> str:
+        if self._parent is not None and self._parent is not _root:
+            return self._parent.fullName() + "." + self.name()
         return self.name()
 
+    def parent(self) -> Group | None:
+        return self._parent
+
+    def _image_input(self) -> Node | None:
+        if self.Class() == "Switch":
+            slot = int(self["which"].value())
+            return self.input(max(0, min(slot, self.inputs() - 1)))
+        if self.Class() == "Input" and self._parent:
+            return self._parent.input(int(self["number"].value()))
+        if isinstance(self, Group):
+            return self.output()
+        return self.input(0)
+
+    def format(self) -> knobs.Format:
+        self._require_attached()
+        cls = self.Class()
+        if cls == "Constant" or (cls == "Reformat" and self["type"].value() == "to format"):
+            return self["format"].value()
+        source = self._image_input()
+        f = source.format() if source else knobs.Format(2048, 1556, 1, "2K_Super_35(full-ap)")
+        if cls == "Crop" and self["reformat"].value():
+            x, y, r, t = self["box"].value()
+            return knobs.Format(max(1, int(r-x)), max(1, int(t-y)), f.pixelAspect())
+        if cls != "Reformat":
+            return f
+        if self["type"].value() == "scale":
+            scale = self["scale"].value()
+            return knobs.Format(max(1, round(f.width()*scale)), max(1, round(f.height()*scale)), f.pixelAspect())
+        width, height = int(self["box_width"].value()), int(self["box_height"].value())
+        resize = self["resize"].value()
+        if not self["box_fixed"].value() and resize != "distort":
+            sx, sy = width / f.width(), height / f.height()
+            scale = {"width": sx, "height": sy, "fit": min(sx, sy), "fill": max(sx, sy), "none": 1}[resize]
+            width, height = round(f.width()*scale), round(f.height()*scale)
+        return knobs.Format(max(1, width), max(1, height), f.pixelAspect())
+
+    def width(self) -> int:
+        return self.format().width()
+
+    def height(self) -> int:
+        return self.format().height()
+
+    def channels(self) -> list[str]:
+        cls = self.Class()
+        if cls in ("Read", "Constant"):
+            return knobs.layer_channels(self["channels"].value() if cls == "Constant" else "rgba")
+        source = self._image_input()
+        channels = source.channels() if source else []
+        if cls == "Shuffle2":
+            channels.extend(link[2] for link in self["mappings"].value())
+        elif cls == "Merge2":
+            for slot, node in self._inputs.items():
+                if slot not in (0, 2):
+                    channels.extend(node.channels())
+        elif cls == "Copy":
+            for i in range(4):
+                if self[f"from{i}"].value() != "none":
+                    channels.extend(knobs.layer_channels(self[f"to{i}"].value()))
+        return list(dict.fromkeys(channels))
+
     def setName(self, name: str, uncollide: bool = True) -> None:
-        if uncollide and any(n is not self and n.name() == name for n in root()._children):
-            name = _next_name(re.sub(r"\d+$", "", name))
+        if uncollide and self._parent and any(n is not self and n.name() == name for n in self._parent._children):
+            name = _next_name(re.sub(r"\d+$", "", name), self._parent)
         self["name"].setValue(name)
 
     def __getitem__(self, key: str) -> knobs.Knob:
@@ -84,8 +148,12 @@ class Node:
             knob._context_frame = frame()
 
     def _knob_changed(self, knob: knobs.Knob) -> None:
+        if self.Class() == "Shuffle2" and knob.name() in ("in1", "in2", "out1", "out2"):
+            mapping = self["mappings"]
+            if isinstance(mapping, knobs.ShuffleLinks):
+                mapping._refresh()
         if knob.name() == "selected":
-            selection = root()._selection
+            selection = (self._parent or thisGroup())._selection
             if knob.value():
                 selection.insert(0, self)
             elif self in selection:
@@ -114,9 +182,13 @@ class Node:
         return max(self._inputs, default=-1) + 1
 
     def minInputs(self) -> int:
+        if self.Class() in profile.graph_nodes:
+            return profile.graph_nodes[self.Class()]["inputs"][0]
         return {"Root": 0, "Read": 0, "Blur": 2, "Write": 1}[self.Class()]
 
     def maxInputs(self) -> int:
+        if self.Class() in profile.graph_nodes:
+            return profile.graph_nodes[self.Class()]["inputs"][1]
         return self.minInputs()
 
     def setInput(self, i: int, node: Node | None) -> bool:
@@ -129,6 +201,8 @@ class Node:
         if not isinstance(node, Node):
             raise TypeError("expected a Node or None")
         node._require_attached()
+        if node._parent is not self._parent:
+            return False
         pending = [node]
         seen = set()
         while pending:
@@ -155,7 +229,45 @@ class _Write(Node):
 
 
 class Group(Node):
+    def run(self, function):
+        with self:
+            return function()
+
+    def begin(self) -> None:
+        self._require_attached()
+        _contexts.set((*_contexts.get(), self))
+
+    def end(self) -> None:
+        stack = _contexts.get()
+        if stack and stack[-1] is self:
+            _contexts.set(stack[:-1])
+
+    def __enter__(self) -> Group:
+        self.begin()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.end()
+
+    def node(self, name: str) -> Node | None:
+        head, _, tail = name.partition(".")
+        self._require_attached()
+        found = next((n for n in reversed(self._children) if n.name() == head), None)
+        if tail:
+            return found.node(tail) if isinstance(found, Group) else None
+        return found
+
+    def output(self) -> Node | None:
+        return next((n for n in self._children if n.Class() == "Output"), None)
+
+    def minInputs(self) -> int:
+        return max((int(n["number"].value()) + 1 for n in self._children if n.Class() == "Input"), default=0)
+
+    def maxInputs(self) -> int:
+        return self.minInputs()
+
     def nodes(self) -> list[Node]:
+        self._require_attached()
         return self._children.copy()
 
     def selectedNodes(self) -> list[Node]:
@@ -163,12 +275,12 @@ class Group(Node):
 
     def __init__(self, node_class: str, name: str):
         self._children: list[Node] = []
+        self._selection: list[Node] = []
         super().__init__(node_class, name)
 
 
 class Root(Group):
     def __init__(self):
-        self._selection: list[Node] = []
         self._restored = False
         self._frame = 0
         super().__init__("Root", "")
@@ -237,6 +349,12 @@ class Root(Group):
 
 
 _root = Root()
+_contexts: ContextVar[tuple[Group, ...]] = ContextVar("nuke_groups", default=())
+
+
+def thisGroup() -> Group:
+    stack = _contexts.get()
+    return stack[-1] if stack else _root
 
 
 def root() -> Root:
@@ -293,8 +411,14 @@ class _Preferences(Node):
 _preferences = _Preferences("Preferences", "Preferences")
 
 
-def allNodes(filter: str | None = None) -> list[Node]:
-    return [n for n in reversed(_root._children) if not filter or n.Class() == filter]
+def allNodes(filter: str | None = None, group: Group | None = None, recurseGroups: bool = False) -> list[Node]:
+    result = []
+    for node in reversed((group or thisGroup())._children):
+        if not filter or node.Class() == filter:
+            result.append(node)
+        if recurseGroups and isinstance(node, Group):
+            result.extend(allNodes(filter, node, True))
+    return result
 
 
 def delete(node: Node | None, /) -> None:
@@ -303,8 +427,17 @@ def delete(node: Node | None, /) -> None:
     if not isinstance(node, Node):
         raise TypeError("expecting a Nuke node type")
     upstream = node.input(0)
-    _root._children.remove(node)
-    for child in _root._children:
+    parent = node._parent
+    if parent is None:
+        raise ValueError("A PythonObject is not attached to a node")
+    if isinstance(node, Group):
+        for child in node.nodes():
+            delete(child)
+        stack = _contexts.get()
+        if node in stack:
+            _contexts.set(stack[:stack.index(node)])
+    parent._children.remove(node)
+    for child in parent._children:
         for slot, source in list(child._inputs.items()):
             if source is node:
                 child.setInput(slot, upstream)
@@ -314,13 +447,13 @@ def delete(node: Node | None, /) -> None:
 
 
 def selectedNodes(filter: str | None = None) -> list[Node]:
-    return [n for n in _root._selection if not filter or n.Class() == filter]
+    return [n for n in thisGroup()._selection if not filter or n.Class() == filter]
 
 
 def selectedNode() -> Node:
-    if not _root._selection:
+    if not thisGroup()._selection:
         raise ValueError("No node selected")
-    return _root._selection[0]
+    return thisGroup()._selection[0]
 
 
 @overload
@@ -336,33 +469,43 @@ def toNode(name: str) -> Node | None:
         return _preferences
     if name == "root":
         return _root
-    name = name.removeprefix("root.")
-    return next((n for n in reversed(_root._children) if n.name() == name), None)
+    if name.startswith("root."):
+        return _root.node(name[5:])
+    return thisGroup().node(name) or _root.node(name)
 
 
-def _next_name(base: str) -> str:
+def _next_name(base: str, parent: Group) -> str:
     number = 1
-    while toNode(f"{base}{number}") is not None:
+    while parent.node(f"{base}{number}") is not None:
         number += 1
     return f"{base}{number}"
 
 
 def _make_node(node_class: str, inputs=(), **options: Any) -> Node:
-    node_type = _Write if node_class == "Write" else Node
-    node = node_type(node_class, _next_name(node_class))
+    parent = thisGroup()
+    node_type = {"Write": _Write, "Group": Group}.get(node_class, Node)
+    base = {"Merge2": "Merge", "Shuffle2": "Shuffle"}.get(node_class, node_class)
+    node = node_type(node_class, _next_name(base, parent))
+    node._parent = parent
+    if node_class == "Input":
+        used = {int(n["number"].value()) for n in parent.nodes() if n.Class() == "Input"}
+        node["number"].setValue(next(i for i in range(len(used) + 1) if i not in used))
     try:
         for key, value in options.items():
             knob = node.knob(key)
             if knob is None:
                 raise LookupError(f"knob {key} cannot be found.")
-            knob.setValue(value)
+            if isinstance(knob, knobs.Vec2_Knob) and isinstance(value, str):
+                knob.fromScript(value)
+            else:
+                knob.setValue(value)
         for index, source in enumerate(inputs):
             node.setInput(index, source)
     except Exception:
         if node.isSelected():
             node.setSelected(False)
         raise
-    _root._children.append(node)
+    parent._children.append(node)
     return node
 
 
@@ -379,11 +522,15 @@ def createNode(node: Literal["Blur"], knobs: str = "", inpanel: bool = True) -> 
 
 
 @overload
+def createNode(node: Literal["Group"], knobs: str = "", inpanel: bool = True) -> Group: ...
+
+
+@overload
 def createNode(node: str, knobs: str = "", inpanel: bool = True) -> Node: ...
 
 
 def createNode(node: str, knobs: str = "", inpanel: bool = True) -> Node:
-    if node not in ("Read", "Blur", "Write"):
+    if node not in profile.knobs or node == "Root":
         raise RuntimeError(f"{node}: Unknown command")
     from ._tcl import split_list
     words = split_list(knobs) if knobs else ()
@@ -391,11 +538,21 @@ def createNode(node: str, knobs: str = "", inpanel: bool = True) -> Node:
     new = _make_node(node)
     if selected and new.maxInputs():
         source = selected[0]
-        for child in _root._children:
+        for child in thisGroup()._children:
             for slot, connected in list(child._inputs.items()):
                 if connected is source:
                     child.setInput(slot, new)
-        new.setInput(0, source)
+        if node == "Switch":
+            for slot, upstream in enumerate(reversed(selected)):
+                new.setInput(slot, upstream)
+        elif node in ("Merge2", "Copy"):
+            ordered = list(reversed(selected))
+            if node == "Copy" and len(selected) > 2:
+                ordered = selected[:2]
+            for slot, upstream in zip([1, 0, *range(3, len(ordered) + 1)], ordered):
+                new.setInput(slot, upstream)
+        else:
+            new.setInput(0, source)
     for old in selected:
         old.setSelected(False)
     for i in range(0, len(words), 2):
@@ -413,10 +570,9 @@ def createNode(node: str, knobs: str = "", inpanel: bool = True) -> Node:
 
 
 def scriptClear() -> None:
-    for node in _root._children:
-        node.setSelected(False)
-        node._attached = False
-    _root._children.clear()
+    _contexts.set(())
+    for node in _root.nodes():
+        delete(node)
     _root._frame = int(_root._frame != 0)
     for key, schema in profile.knobs["Root"].items():
         _root[key].setValue(schema["default"])

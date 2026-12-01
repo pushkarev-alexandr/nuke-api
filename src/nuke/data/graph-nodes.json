@@ -1,0 +1,653 @@
+{
+  "Reformat": {
+    "inputs": [
+      1,
+      1
+    ],
+    "knobs": {
+      "type": {
+        "type": "Enumeration_Knob",
+        "label": "",
+        "default": "to format",
+        "values": [
+          "to format",
+          "to box",
+          "scale"
+        ]
+      },
+      "scale": {
+        "type": "Array_Knob",
+        "label": "",
+        "default": 1.0
+      },
+      "box_width": {
+        "type": "Array_Knob",
+        "label": "width/height",
+        "default": 200.0
+      },
+      "box_height": {
+        "type": "Array_Knob",
+        "label": "",
+        "default": 200.0
+      },
+      "box_fixed": {
+        "type": "Boolean_Knob",
+        "label": "force this shape",
+        "default": false
+      },
+      "format": {
+        "type": "Format_Knob",
+        "label": "output format",
+        "default": [
+          2048,
+          1556,
+          1.0,
+          "2K_Super_35(full-ap)"
+        ]
+      },
+      "resize": {
+        "type": "Enumeration_Knob",
+        "label": "resize type",
+        "default": "width",
+        "values": [
+          "none",
+          "width",
+          "height",
+          "fit",
+          "fill",
+          "distort"
+        ]
+      },
+      "filter": {
+        "type": "Enumeration_Knob",
+        "label": "",
+        "default": "cubic",
+        "values": [
+          "impulse\t\t\tImpulse,Nearest",
+          "cubic\t\t\tCubic,Bilinear,Bicubic",
+          "Keys",
+          "Simon",
+          "Rifman",
+          "Mitchell",
+          "Parzen",
+          "notch\t\t\tNotch",
+          "Lanczos4\t\t\tLanczos",
+          "Lanczos6",
+          "sinc4\t\t\tSinc4,Sinc"
+        ]
+      },
+      "black_outside": {
+        "type": "Boolean_Knob",
+        "label": "black outside",
+        "default": false
+      },
+      "center": {
+        "type": "Boolean_Knob",
+        "label": "",
+        "default": true
+      },
+      "flip": {
+        "type": "Boolean_Knob",
+        "label": "",
+        "default": false
+      },
+      "flop": {
+        "type": "Boolean_Knob",
+        "label": "",
+        "default": false
+      },
+      "turn": {
+        "type": "Boolean_Knob",
+        "label": "",
+        "default": false
+      }
+    },
+    "filter17": {
+      "type": "Enumeration_Knob",
+      "label": "",
+      "default": "cubic",
+      "values": [
+        "impulse\t\t\tImpulse,Nearest",
+        "linear\t\t\tBilinear",
+        "cubic\t\t\tCubic,Bicubic",
+        "Keys",
+        "Simon",
+        "Rifman",
+        "Mitchell",
+        "Parzen",
+        "notch\t\t\tNotch",
+        "Lanczos4\t\t\tLanczos",
+        "Lanczos6",
+        "sinc4\t\t\tSinc4,Sinc"
+      ]
+    }
+  },
+  "Merge2": {
+    "inputs": [
+      3,
+      101
+    ],
+    "knobs": {
+      "operation": {
+        "type": "Enumeration_Knob",
+        "label": "",
+        "default": "over",
+        "values": [
+          "atop",
+          "average",
+          "color-burn",
+          "color-dodge",
+          "conjoint-over",
+          "copy",
+          "difference",
+          "disjoint-over",
+          "divide",
+          "exclusion",
+          "from",
+          "geometric",
+          "hard-light",
+          "hypot\t\t\tdiagonal",
+          "in",
+          "mask",
+          "matte",
+          "max",
+          "min",
+          "minus",
+          "multiply",
+          "out",
+          "over",
+          "overlay",
+          "plus",
+          "screen",
+          "soft-light",
+          "stencil",
+          "under",
+          "xor"
+        ]
+      },
+      "mix": {
+        "type": "Array_Knob",
+        "label": "",
+        "default": 1.0
+      },
+      "Achannels": {
+        "type": "Channel_Knob",
+        "label": "A channels",
+        "default": "rgba"
+      },
+      "Bchannels": {
+        "type": "Channel_Knob",
+        "label": "B channels",
+        "default": "rgba"
+      },
+      "output": {
+        "type": "Channel_Knob",
+        "label": "",
+        "default": "rgba"
+      },
+      "bbox": {
+        "type": "Enumeration_Knob",
+        "label": "set bbox to ",
+        "default": "union",
+        "values": [
+          "union",
+          "intersection",
+          "A",
+          "B"
+        ]
+      },
+      "also_merge": {
+        "type": "ChannelMask_Knob",
+        "label": "also merge",
+        "default": "none"
+      },
+      "maskChannelInput": {
+        "type": "Channel_Knob",
+        "label": "",
+        "default": "none"
+      }
+    }
+  },
+  "Switch": {
+    "inputs": [
+      2,
+      10000
+    ],
+    "knobs": {
+      "which": {
+        "type": "Array_Knob",
+        "label": "",
+        "default": 0.0
+      }
+    }
+  },
+  "Dot": {
+    "inputs": [
+      1,
+      1
+    ],
+    "knobs": {}
+  },
+  "NoOp": {
+    "inputs": [
+      1,
+      1
+    ],
+    "knobs": {}
+  },
+  "Constant": {
+    "inputs": [
+      0,
+      0
+    ],
+    "knobs": {
+      "format": {
+        "type": "Format_Knob",
+        "label": "",
+        "default": [
+          2048,
+          1556,
+          1.0,
+          "2K_Super_35(full-ap)"
+        ]
+      },
+      "channels": {
+        "type": "Channel_Knob",
+        "label": "",
+        "default": "rgba"
+      },
+      "color": {
+        "type": "AColor_Knob",
+        "label": "",
+        "default": 0.0
+      }
+    }
+  },
+  "Transform": {
+    "inputs": [
+      1,
+      1
+    ],
+    "knobs": {
+      "scale": {
+        "type": "WH_Knob",
+        "label": "scale",
+        "default": 1.0
+      },
+      "filter": {
+        "type": "Enumeration_Knob",
+        "label": "",
+        "default": "cubic",
+        "values": [
+          "impulse\t\t\tImpulse,Nearest",
+          "cubic\t\t\tCubic,Bilinear,Bicubic",
+          "Keys",
+          "Simon",
+          "Rifman",
+          "Mitchell",
+          "Parzen",
+          "notch\t\t\tNotch",
+          "Lanczos4\t\t\tLanczos",
+          "Lanczos6",
+          "sinc4\t\t\tSinc4,Sinc"
+        ]
+      },
+      "black_outside": {
+        "type": "Boolean_Knob",
+        "label": "black outside",
+        "default": true
+      },
+      "translate": {
+        "type": "XY_Knob",
+        "label": "translate",
+        "default": [
+          0.0,
+          0.0
+        ]
+      },
+      "rotate": {
+        "type": "Double_Knob",
+        "label": "rotate",
+        "default": 0.0
+      },
+      "center": {
+        "type": "XY_Knob",
+        "label": "center",
+        "default": [
+          0.0,
+          0.0
+        ]
+      },
+      "skewX": {
+        "type": "Double_Knob",
+        "label": "skew X",
+        "default": 0.0
+      },
+      "skewY": {
+        "type": "Double_Knob",
+        "label": "skew Y",
+        "default": 0.0
+      }
+    },
+    "filter17": {
+      "type": "Enumeration_Knob",
+      "label": "",
+      "default": "cubic",
+      "values": [
+        "impulse\t\t\tImpulse,Nearest",
+        "linear\t\t\tBilinear",
+        "cubic\t\t\tCubic,Bicubic",
+        "Keys",
+        "Simon",
+        "Rifman",
+        "Mitchell",
+        "Parzen",
+        "notch\t\t\tNotch",
+        "Lanczos4\t\t\tLanczos",
+        "Lanczos6",
+        "sinc4\t\t\tSinc4,Sinc"
+      ]
+    }
+  },
+  "Crop": {
+    "inputs": [
+      1,
+      1
+    ],
+    "knobs": {
+      "box": {
+        "type": "BBox_Knob",
+        "label": "",
+        "default": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reformat": {
+        "type": "Boolean_Knob",
+        "label": "",
+        "default": false
+      },
+      "crop": {
+        "type": "Boolean_Knob",
+        "label": "black outside",
+        "default": true
+      }
+    }
+  },
+  "Grade": {
+    "inputs": [
+      2,
+      2
+    ],
+    "knobs": {
+      "mix": {
+        "type": "Array_Knob",
+        "label": "",
+        "default": 1.0
+      },
+      "channels": {
+        "type": "ChannelMask_Knob",
+        "label": "",
+        "default": "rgb"
+      },
+      "blackpoint": {
+        "type": "AColor_Knob",
+        "label": "",
+        "default": 0.0
+      },
+      "whitepoint": {
+        "type": "AColor_Knob",
+        "label": "",
+        "default": 1.0
+      },
+      "multiply": {
+        "type": "AColor_Knob",
+        "label": "",
+        "default": 1.0
+      },
+      "gamma": {
+        "type": "AColor_Knob",
+        "label": "",
+        "default": 1.0
+      },
+      "black_clamp": {
+        "type": "Boolean_Knob",
+        "label": "black clamp",
+        "default": true
+      },
+      "white_clamp": {
+        "type": "Boolean_Knob",
+        "label": "white clamp",
+        "default": false
+      },
+      "black": {
+        "type": "AColor_Knob",
+        "label": "lift",
+        "default": 0.0
+      },
+      "white": {
+        "type": "AColor_Knob",
+        "label": "gain",
+        "default": 1.0
+      },
+      "add": {
+        "type": "AColor_Knob",
+        "label": "offset",
+        "default": 0.0
+      },
+      "reverse": {
+        "type": "Boolean_Knob",
+        "label": "",
+        "default": false
+      },
+      "maskChannelInput": {
+        "type": "Channel_Knob",
+        "label": "",
+        "default": "none"
+      }
+    }
+  },
+  "Shuffle2": {
+    "inputs": [
+      1,
+      2
+    ],
+    "knobs": {
+      "in1": {
+        "type": "Channel_Knob",
+        "label": "",
+        "default": "rgba"
+      },
+      "in2": {
+        "type": "Channel_Knob",
+        "label": "",
+        "default": "none"
+      },
+      "out1": {
+        "type": "Channel_Knob",
+        "label": "",
+        "default": "rgba"
+      },
+      "out2": {
+        "type": "Channel_Knob",
+        "label": "",
+        "default": "none"
+      },
+      "mappings": {
+        "type": "ShuffleLinks",
+        "label": "",
+        "default": [
+          [
+            0,
+            "rgba.red",
+            "rgba.red"
+          ],
+          [
+            0,
+            "rgba.green",
+            "rgba.green"
+          ],
+          [
+            0,
+            "rgba.blue",
+            "rgba.blue"
+          ],
+          [
+            0,
+            "rgba.alpha",
+            "rgba.alpha"
+          ]
+        ]
+      }
+    }
+  },
+  "Copy": {
+    "inputs": [
+      3,
+      3
+    ],
+    "knobs": {
+      "mix": {
+        "type": "Array_Knob",
+        "label": "",
+        "default": 1.0
+      },
+      "channels": {
+        "type": "ChannelMask_Knob",
+        "label": "Layer Copy",
+        "default": "none"
+      },
+      "bbox": {
+        "type": "Enumeration_Knob",
+        "label": "Set BBox to ",
+        "default": "union",
+        "values": [
+          "union",
+          "B\tB side",
+          "A\tA side"
+        ]
+      },
+      "from0": {
+        "type": "Channel_Knob",
+        "label": "Copy channel",
+        "default": "none"
+      },
+      "to0": {
+        "type": "Channel_Knob",
+        "label": "",
+        "default": "none"
+      },
+      "from1": {
+        "type": "Channel_Knob",
+        "label": "Copy channel",
+        "default": "none"
+      },
+      "to1": {
+        "type": "Channel_Knob",
+        "label": "",
+        "default": "none"
+      },
+      "from2": {
+        "type": "Channel_Knob",
+        "label": "Copy channel",
+        "default": "none"
+      },
+      "to2": {
+        "type": "Channel_Knob",
+        "label": "",
+        "default": "none"
+      },
+      "from3": {
+        "type": "Channel_Knob",
+        "label": "Copy channel",
+        "default": "none"
+      },
+      "to3": {
+        "type": "Channel_Knob",
+        "label": "",
+        "default": "none"
+      },
+      "maskChannelInput": {
+        "type": "Channel_Knob",
+        "label": "",
+        "default": "none"
+      }
+    }
+  },
+  "Premult": {
+    "inputs": [
+      1,
+      1
+    ],
+    "knobs": {
+      "channels": {
+        "type": "ChannelMask_Knob",
+        "label": "multiply",
+        "default": "rgb"
+      },
+      "invert": {
+        "type": "Boolean_Knob",
+        "label": "",
+        "default": false
+      },
+      "alpha": {
+        "type": "Channel_Knob",
+        "label": "by",
+        "default": "alpha"
+      }
+    }
+  },
+  "Unpremult": {
+    "inputs": [
+      1,
+      1
+    ],
+    "knobs": {
+      "channels": {
+        "type": "ChannelMask_Knob",
+        "label": "divide",
+        "default": "rgb"
+      },
+      "invert": {
+        "type": "Boolean_Knob",
+        "label": "",
+        "default": false
+      },
+      "alpha": {
+        "type": "Channel_Knob",
+        "label": "by",
+        "default": "alpha"
+      }
+    }
+  },
+  "Group": {
+    "inputs": [
+      0,
+      0
+    ],
+    "knobs": {}
+  },
+  "Input": {
+    "inputs": [
+      0,
+      0
+    ],
+    "knobs": {
+      "number": {
+        "type": "Array_Knob",
+        "label": "INVISIBLE",
+        "default": 0.0
+      }
+    }
+  },
+  "Output": {
+    "inputs": [
+      1,
+      1
+    ],
+    "knobs": {}
+  }
+}

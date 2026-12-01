@@ -234,7 +234,9 @@ if panel.show():
 
 | Area | Behavior checked |
 | --- | --- |
-| Graph | `root()`, Read, Blur, and Write creation, explicit input connections, chains and branches, disconnection, cycle prevention, and lookup after renaming. `nuke.delete(node)` removes the node from the graph and selection. Downstream connections follow its input 0, or disconnect when that input is empty. |
+| Graph | Read, Blur, Write, Reformat, Merge2, Switch, Dot, NoOp, Constant, Transform, Crop, Grade, Shuffle2, Copy, Premult, Unpremult, Group, Input, and Output support both creation APIs. Selected nodes can be inserted into chains and branches. Deletion reconnects downstream nodes to input 0 when available. |
+| Groups | Use `with group:` or `begin()` and `end()` to create internal nodes. Numbered Input nodes correspond to external slots. Use `group.output()`, `group.node(name)`, dotted names with `nuke.toNode()`, and `nuke.allNodes(group=group, recurseGroups=True)` to inspect nested graphs. |
+| Image setup | Configure built-in formats, Reformat scaling and target boxes, Transform and Crop coordinates, per-channel Grade controls, Shuffle2 mappings, Copy channel pairs, and premultiplication settings in memory. Width and height can be queried through a Reformat, Switch or Group. Read dimensions use the offline default. |
 | Selection | `nodes.*` preserves the current selection. `createNode()` selects the new node and connects it to the selected source when the new node accepts an input. Inserting a node also reconnects the source's downstream nodes. |
 | Knobs | Lookup by key and through `knob()`, paths containing spaces, `####` and `%04d` sequence patterns, frame ranges, scalar and two-component Blur sizes, and user-defined string knobs |
 | OCIO | Root, Read, and Write menus for each built-in configuration. Tests compare checksums of the complete menus against those captured from Nuke. |
@@ -247,4 +249,4 @@ The same comparison tests ran on Windows in Foundry Nuke **15.1v10, 16.0v7, 17.0
 
 Public API names and method behavior were checked against the Foundry reference. [Python API index](https://learn.foundry.com/nuke/developers/70/pythonreference/identifier-index.html) · [Node methods](https://learn.foundry.com/nuke/developers/70/pythonreference/nuke.Node-class.html)
 
-This release focuses on debugging script logic in the root graph. Rendering, pixel and metadata access, `.nk` file I/O, knob animation, and the DAG user interface are outside its scope.
+This release focuses on debugging script logic in memory. Rendering, pixel and file metadata access, `.nk` file I/O, knob animation, and the DAG user interface are outside its scope.
