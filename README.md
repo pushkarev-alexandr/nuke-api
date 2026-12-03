@@ -127,7 +127,7 @@ Set them by format name, for example `nuke.root()["format"].setValue("HD_720")`.
 Nodes using the project format follow subsequent changes. Use `proxy_type` to
 choose format or scale, and `proxy_scale` to set a uniform scale or an X/Y pair.
 `proxySetting` controls Read filename selection in proxy mode using the project
-formats. The offline library does not inspect image headers or render pixels.
+formats. Proxy filename selection uses the project settings.
 
 Root also exposes `lock_range`, `is_live` and `render_mode`. The legacy knobs
 `frame_increment`, `playback_fps` and `proxy_to_format` return `None` from
@@ -153,6 +153,24 @@ Scalar INI settings are also available as additional knobs. Use the bare key for
 Use `prefs["localCachePath"].evaluate()` to resolve the localization directory. On first import, the library initializes `os.environ["NUKE_TEMP_DIR"]` using the configured path or Nuke's default temporary directory. Both Python's `os.getenv()` and Tcl's `getenv` read the current process environment.
 
 On Windows, the first import sets `HOME` to the user's home directory if the variable is missing. An existing `HOME` value takes precedence.
+
+## User knobs and source metadata
+
+`node.removeKnob(knob)` removes a knob previously added to that node with
+`addKnob()`. The knob can be added to another node. Attempting to remove a
+built-in knob or a knob belonging to another node raises `ValueError`.
+
+`node.metadata()` returns the available metadata. Pass a key, frame and
+optionally a view to look up one value. A typical proxy script uses
+`read.metadata("input/frame_rate", first) or nuke.root().fps()`.
+Local MOV, MP4 and M4V files expose the video frame rate when available.
+The offline implementation uses the optional FFmpeg **ffprobe** executable on
+PATH to inspect the selected file on demand. It also exposes basic input
+fields such as file size and image dimensions for PNG, JPEG, DPX and EXR.
+Queries use the Read's proxy path, frame mapping and view substitutions.
+Downstream nodes pass through metadata from their image input. Missing keys,
+unreadable sources and unavailable ffprobe yield `None` on keyed lookup.
+Format-specific metadata coverage is partial.
 
 ## Resolving Read and Write filenames
 
@@ -393,4 +411,4 @@ The same comparison tests ran on Windows in Foundry Nuke **15.1v10, 16.0v7, 17.0
 
 Public API names and method behavior were checked against the Foundry reference. [Python API index](https://learn.foundry.com/nuke/developers/70/pythonreference/identifier-index.html) · [Node methods](https://learn.foundry.com/nuke/developers/70/pythonreference/nuke.Node-class.html)
 
-This release focuses on debugging script logic in memory. Rendering, pixel and file metadata access, `.nk` file I/O, knob animation, and the DAG user interface are outside its scope.
+This release focuses on debugging script logic in memory. Rendering, pixel sampling, `.nk` file I/O, knob animation, and the DAG user interface are outside its scope.

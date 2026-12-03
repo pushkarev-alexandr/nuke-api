@@ -27,6 +27,7 @@ class Knob:
         self._label = name if label is None else label
         self._value: Any = None
         self._owner: Node | None = None
+        self._previous_owner: Node | None = None
         self._flags = 0
         self._tooltip = ""
 
@@ -79,7 +80,7 @@ class Knob:
         return type(self).__name__
 
     def node(self) -> Node | None:
-        return self._owner
+        return self._owner or self._previous_owner
 
     def value(self) -> Any:
         return self._value

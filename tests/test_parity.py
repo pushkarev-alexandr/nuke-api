@@ -1,6 +1,8 @@
 """The same assertions run under stock Nuke -t and the installed wheel."""
 import hashlib
 import json
+import shutil
+import subprocess
 import unittest
 from tempfile import TemporaryDirectory
 from pathlib import Path
@@ -22,6 +24,47 @@ class ReferenceBehavior(unittest.TestCase):
         for name in ("Nuke", "Nodes", "Unknown"):
             with self.assertRaisesRegex(RuntimeError, "not in GUI mode"):
                 nuke.menu(name)
+
+    def test_remove_user_knob(self):
+        read, other = nuke.nodes.Read(), nuke.nodes.Blur()
+        knob = nuke.String_Knob("proxy_state", "Proxy state")
+        knob.setValue("saved")
+        read.addKnob(knob)
+        for node, invalid in ((other, knob), (read, read["file"])):
+            with self.assertRaises(ValueError):
+                node.removeKnob(invalid)
+        self.assertIsNone(read.removeKnob(knob))
+        self.assertIsNone(read.knob("proxy_state"))
+        with self.assertRaises(ValueError):
+            read.removeKnob(knob)
+        other.addKnob(knob)
+        self.assertEqual(other["proxy_state"].value(), "saved")
+        self.assertIs(knob.node(), other)
+
+    def test_missing_metadata(self):
+        read = nuke.nodes.Read()
+        self.assertEqual(read.metadata(), {})
+        self.assertIsNone(read.metadata("input/frame_rate", 1001))
+        self.assertIsNone(nuke.nodes.Blur(inputs=[read]).metadata("missing"))
+        self.assertIsNone(nuke.nodes.NoOp().metadata())
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "requires FFmpeg tools")
+    def test_movie_metadata(self):
+        with TemporaryDirectory() as directory:
+            movie = Path(directory) / "plate.mov"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=size=32x24:rate=24000/1001",
+                            "-frames:v", "2", "-c:v", "mjpeg", str(movie)], check=True)
+            read = nuke.nodes.Read(file=movie.as_posix(), first=1, last=2)
+            blur = nuke.nodes.Blur(inputs=[read])
+            self.assertAlmostEqual(read.metadata("input/frame_rate", 1), 24000 / 1001)
+            data = blur.metadata(time=2, view="main")
+            self.assertEqual((data["input/width"], data["input/height"], data["input/frame"]), (32, 24, 2))
+            self.assertEqual(data["input/filename"], movie.as_posix())
+            self.assertEqual(data["input/filesize"], movie.stat().st_size)
+            del data["input/width"]
+            self.assertEqual(read.metadata("input/width", 2), 32)
+            nuke.delete(blur)
+            nuke.delete(read)
 
     def test_root_format_proxy_and_timeline(self):
         r = nuke.root()

@@ -14,6 +14,9 @@ from . import _runtime as profile
 from . import callbacks
 
 
+_ALL_METADATA = object()
+
+
 class Node:
     def __init__(self, node_class: str, name: str):
         self._class = node_class
@@ -21,6 +24,7 @@ class Node:
         self._callbacks_enabled = False
         self._parent: Group | None = None
         self._inputs: dict[int, Node] = {}
+        self._user_knobs: set[str] = set()
         self._knobs: dict[str, knobs.Knob] = {}
         self._init_knobs(node_class, name)
 
@@ -35,7 +39,7 @@ class Node:
             if node_class == "Viewer":
                 events += ["beforeReplay", "afterReplay", "beforeRecording", "afterRecording"]
         for event in events:
-            self.addKnob(knobs.PythonKnob(event, ""))
+            self._attach_knob(knobs.PythonKnob(event, ""))
         self._callbacks_enabled = True
 
     def _notify_changed(self, knob: knobs.Knob) -> None:
@@ -68,7 +72,7 @@ class Node:
             knob.setValue(name if key == "name" and self._class != "Root" else spec["default"])
             if "default_script" in spec:
                 knob.fromScript(spec["default_script"])
-            self.addKnob(knob)
+            self._attach_knob(knob)
 
     def _require_attached(self) -> None:
         if not self._attached:
@@ -122,6 +126,26 @@ class Node:
             width, height = round(f.width()*scale), round(f.height()*scale)
         return knobs.Format(max(1, width), max(1, height), f.pixelAspect())
 
+    def metadata(self, key=_ALL_METADATA, time: float | None = None, view: str | int | None = None):
+        from ._metadata import read_metadata
+        self._require_attached()
+        if key is not _ALL_METADATA and not isinstance(key, str):
+            raise TypeError("metadata key must be a string")
+        if self.Class() == "Read":
+            names = views()
+            if isinstance(view, int):
+                view = names[view] if 0 <= view < len(names) else None
+            data = read_metadata(self, frame() if time is None else int(time),
+                                 view or (names[0] if names else "main"))
+        else:
+            source = self._image_input() if self.Class() != "Root" else None
+            if source is not None:
+                return source.metadata(key, time, view)
+            if self.Class() in ("NoOp", "Dot", "Group", "Switch", "Viewer", "Input"):
+                return None
+            data = {}
+        return data if key is _ALL_METADATA else data.get(key)
+
     def width(self) -> int:
         return self.format().width()
 
@@ -167,11 +191,27 @@ class Node:
         return self._knobs.copy()
 
     def addKnob(self, knob: knobs.Knob) -> None:
+        self._attach_knob(knob)
+        self._user_knobs.add(knob.name())
+
+    def removeKnob(self, knob: knobs.Knob) -> None:
         self._require_attached()
-        if knob.node() is not None or knob.name() in self._knobs:
+        if knob is not None and not isinstance(knob, knobs.Knob):
+            raise TypeError("expecting a Nuke knob type")
+        if knob is None or knob.name() not in self._user_knobs or self.knob(knob.name()) is not knob:
+            raise ValueError("not found.")
+        self._user_knobs.remove(knob.name())
+        del self._knobs[knob.name()]
+        knob._owner = None
+        knob._previous_owner = self
+
+    def _attach_knob(self, knob: knobs.Knob) -> None:
+        self._require_attached()
+        if knob._owner is not None or knob.name() in self._knobs:
             raise ValueError(f"Knob {knob.name()!r} is already attached")
         self._knobs[knob.name()] = knob
         knob._owner = self
+        knob._previous_owner = None
         if isinstance(knob, knobs.File_Knob) and self.Class() != "Root":
             knob._context_frame = frame()
 
@@ -254,14 +294,12 @@ class PanelNode(Node):
     def _init_knobs(self, node_class: str, name: str) -> None:
         knob = knobs.String_Knob("name")
         knob.setValue(name)
-        self.addKnob(knob)
-        self.addKnob(knobs.PythonKnob("knobChanged"))
+        self._attach_knob(knob)
+        self._attach_knob(knobs.PythonKnob("knobChanged"))
 
     def removeKnob(self, knob: knobs.Knob) -> None:
-        if knob.node() is not self or knob.name() in ("name", "knobChanged"):
-            raise ValueError("knob is not a user knob of this panel")
-        del self._knobs[knob.name()]
-        knob._owner = None
+        super().removeKnob(knob)
+        knob._previous_owner = None
 
     def _notify_changed(self, knob: knobs.Knob) -> None:
         callbacks._emit("knobChanged", self, knob)
@@ -538,7 +576,7 @@ class _Preferences(Node):
     def _init_knobs(self, node_class: str, name: str) -> None:
         from ._preferences import load
         for knob in load():
-            self.addKnob(knob)
+            self._attach_knob(knob)
 
     def fullName(self) -> str:
         return "preferences"
