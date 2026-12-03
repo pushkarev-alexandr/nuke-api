@@ -44,6 +44,7 @@ class Knob:
         self._value = value
         if self._owner is not None:
             self._owner._knob_changed(self)
+            self._owner._notify_changed(self)
         return True
 
     def setValue(self, value: Any) -> Any:
@@ -102,6 +103,10 @@ class String_Knob(Knob):
 
     def fromScript(self, text: str) -> bool | None:
         return self._assign(text)
+
+
+class PythonKnob(String_Knob):
+    pass
 
 
 class EvalString_Knob(String_Knob):

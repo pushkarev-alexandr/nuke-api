@@ -6,6 +6,37 @@ from ._runtime import (
     release as NUKE_VERSION_RELEASE,
     version as NUKE_VERSION_STRING,
 )
+from . import callbacks as callbacks
+from .callbacks import (
+    thisNode, thisKnob, thisClass,
+    addOnUserCreate, removeOnUserCreate, onUserCreate,
+    addOnCreate, removeOnCreate, onCreate,
+    addOnDestroy, removeOnDestroy, onDestroy,
+    addKnobChanged, removeKnobChanged, knobChanged,
+    addUpdateUI, removeUpdateUI, updateUI,
+    addAutolabel, removeAutolabel, autolabel,
+    addOnScriptLoad, removeOnScriptLoad, onScriptLoad,
+    addOnScriptSave, removeOnScriptSave, onScriptSave,
+    addOnScriptClose, removeOnScriptClose, onScriptClose,
+    addBeforeRender, removeBeforeRender, beforeRender,
+    addBeforeFrameRender, removeBeforeFrameRender, beforeFrameRender,
+    addAfterFrameRender, removeAfterFrameRender, afterFrameRender,
+    addAfterRender, removeAfterRender, afterRender,
+    addRenderProgress, removeRenderProgress, renderProgress,
+    addBeforeRecording, removeBeforeRecording, beforeRecording,
+    addAfterRecording, removeAfterRecording, afterRecording,
+    addBeforeReplay, removeBeforeReplay, beforeReplay,
+    addAfterReplay, removeAfterReplay, afterReplay,
+    addBeforeBackgroundRender, removeBeforeBackgroundRender, beforeBackgroundRender,
+    addAfterBackgroundRender, removeAfterBackgroundRender, afterBackgroundRender,
+    addAfterBackgroundFrameRender, removeAfterBackgroundFrameRender, afterBackgroundFrameRender,
+    addFilenameFilter, removeFilenameFilter, filenameFilter,
+    addValidateFilename, removeFilenameValidate, validateFilename,
+    addDefaultColorspaceMapper, removeDefaultColorspaceMapper, defaultColorspaceMapper,
+    addAutoSaveFilter, removeAutoSaveFilter, autoSaveFilter,
+    addAutoSaveRestoreFilter, removeAutoSaveRestoreFilter, autoSaveRestoreFilter,
+    addAutoSaveDeleteFilter, removeAutoSaveDeleteFilter, autoSaveDeleteFilter,
+)
 from . import nodes as nodes
 from ._graph import (
     Group as Group, Node as Node, Root as Root, allNodes as allNodes,
@@ -17,7 +48,7 @@ from ._exceptions import CancelledError as CancelledError, ColorspaceLookupError
 from ._gui import ask as ask, askWithCancel as askWithCancel, getInput as getInput, message as message
 from ._knobs import (
     AColor_Knob as AColor_Knob, XY_Knob as XY_Knob, BBox_Knob as BBox_Knob,
-    Obsolete_Knob as Obsolete_Knob, Format as Format, Format_Knob as Format_Knob, ShuffleLinks as ShuffleLinks,
+    PythonKnob as PythonKnob, Obsolete_Knob as Obsolete_Knob, Format as Format, Format_Knob as Format_Knob, ShuffleLinks as ShuffleLinks,
     Array_Knob as Array_Knob, Boolean_Knob as Boolean_Knob,
     Channel_Knob as Channel_Knob, ChannelMask_Knob as ChannelMask_Knob,
     ColorChip_Knob as ColorChip_Knob,
@@ -35,6 +66,8 @@ from ._panel import Panel as Panel
 from ._filename import REPLACE as REPLACE, filename as filename
 from ._execute import execute as execute
 from ._ranges import FrameRange as FrameRange, FrameRanges as FrameRanges
+
+MONITOR, VIEWER, INT8, INT16, LOG, FLOAT = range(6)
 
 env = {
     "gui": GUI,

@@ -200,6 +200,37 @@ print(read["colorspace"].values())
 
 Each profile preserves its Nuke build's menu order, role names, labels, and aliases. After a configuration change, new Read and Write nodes use the updated project menu. In the tested terminal workflow, existing nodes retain their original menus. This release covers built-in configurations. Loading custom `.ocio` files and applying color transforms are outside its scope.
 
+## Callbacks
+
+Register and remove Python functions with the Nuke callback API. For example:
+
+```python
+import nuke
+
+def set_blur_size():
+    nuke.thisNode()["size"].setValue(12)
+
+nuke.addOnCreate(set_blur_size, nodeClass="Blur")
+blur = nuke.nodes.Blur()
+assert blur["size"].value() == 12
+nuke.removeOnCreate(set_blur_size, nodeClass="Blur")
+```
+
+The graph dispatches creation, destruction and knob changes. The node factories
+run `onCreate` before applying keyword knobs. `createNode` also runs
+`onUserCreate` and runs `onCreate` after applying the knob string.
+Handlers can use `thisNode()`, `thisKnob()`, `thisClass()` and `thisGroup()`.
+Node-local Python callback knobs run first, followed by class-specific and
+wildcard handlers. Registrations persist across `scriptClear()`.
+
+`execute()` dispatches Write render and per-frame callbacks with the current
+render frame, filters output paths, and validates filenames during the dry run.
+In Qt GUI mode pending node changes dispatch updateUI and autolabel when the
+caller's event loop runs. The callback module also provides explicit dispatch
+for script load/save, autosave filters, colorspace mappers, background rendering
+and Viewer recording/replay. These operations have no automatic event source in
+the offline library.
+
 ## Viewer
 
 Both creation paths support `Viewer`. In terminal mode `nuke.activeViewer()`

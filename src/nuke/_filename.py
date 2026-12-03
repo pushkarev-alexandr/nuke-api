@@ -6,6 +6,7 @@ import os
 import posixpath
 import re
 
+from . import callbacks
 from ._graph import Node, frame, root
 from ._knobs import EvalString_Knob, File_Knob
 from ._tcl import _evaluation_frame
@@ -147,4 +148,4 @@ def _filename_at(node: Node, replace: int, current: int, view: str) -> str | Non
             return field % current
 
         path = re.sub(r"#+|%%|%[vV]|%0?\d*d", substitute, path)
-    return path
+    return callbacks.filenameFilter(path)

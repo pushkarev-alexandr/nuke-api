@@ -106,6 +106,26 @@ class EnvironmentTests(unittest.TestCase):
         """, mode="GUI", version="15.1v10")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    @unittest.skipUnless(importlib.util.find_spec("PySide6"), "PySide6 required")
+    def test_gui_callback_order(self):
+        result = run_python("""
+            import nuke
+            from PySide6.QtWidgets import QApplication
+            events = []
+            nuke.addUpdateUI(lambda: events.append(("update", nuke.thisNode())), nodeClass="Blur")
+            nuke.addAutolabel(lambda: events.append(("label", nuke.thisNode())), nodeClass="Blur")
+            blur = nuke.nodes.Blur()
+            blur["size"].setValue(3)
+            assert not events
+            QApplication.instance().processEvents()
+            assert events == [("update", blur), ("label", blur)]
+            blur["knobChanged"].setValue("events.append(('knob', nuke.thisKnob().name()))")
+            nuke.addKnobChanged(lambda: events.append(("global", nuke.thisKnob().name())), node=blur)
+            blur["size"].setValue(4)
+            assert events[-2:] == [("knob", "size"), ("global", "size")]
+        """, mode="GUI")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_temp_dir_at_import(self):
         for configured in (False, True):
             with self.subTest(configured=configured):

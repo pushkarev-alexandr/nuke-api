@@ -36,3 +36,6 @@ assert_type(nuke.root()["render_mode"], nuke.Enumeration_Knob)
 assert_type(nuke.nodes.Viewer(), nuke.Viewer)
 assert_type(nuke.createNode("Viewer"), nuke.Viewer)
 assert_type(nuke.activeViewer(), nuke.ViewerWindow | None)
+
+assert_type(nuke.thisNode(), nuke.Node)
+assert_type(nuke.thisKnob(), nuke.Knob | None)

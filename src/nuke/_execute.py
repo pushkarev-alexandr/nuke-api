@@ -4,6 +4,7 @@ from collections.abc import Iterable, Sequence
 from itertools import chain
 from typing import overload
 
+from . import callbacks, _runtime
 from ._filename import REPLACE, _filename_at
 from ._graph import Node, root, toNode, views as project_views
 from ._ranges import FrameRanges
@@ -68,22 +69,47 @@ def _execute_frames(node: Node, frames: Iterable[int], views: Sequence[str] | No
 
     attempted = False
     last_error = None
-    for current in frames:
-        if node["use_limit"].value() and not node["first"].value() <= current <= node["last"].value():
-            continue
-        for view in active_views:
+    initial_frame = None if _runtime.live_file_frame else node["file"]._context_frame
+    token = callbacks._render_frame.set(initial_frame)
+    try:
+        callbacks._emit("beforeRender", node, propagate=True)
+        for current in frames:
+            if node["use_limit"].value() and not node["first"].value() <= current <= node["last"].value():
+                continue
+            if not active_views:
+                continue
+            callbacks._render_frame.set(current)
+            if attempted:
+                callbacks._emit("renderProgress", node, propagate=True)
             attempted = True
-            try:
-                path = _filename_at(node, REPLACE, current, view)
-                if not path:
-                    raise RuntimeError("You must specify a file name to write to.")
+            for index, view in enumerate(active_views):
+                try:
+                    path = _filename_at(node, REPLACE, current, view)
+                    if not path:
+                        raise RuntimeError("You must specify a file name to write to.")
+                    with callbacks._at(node):
+                        if not callbacks.validateFilename(path):
+                            raise RuntimeError(f"Filename validation failed: {path}")
+                except RuntimeError as exc:
+                    if not continueOnError:
+                        raise
+                    last_error = exc
+                    break
+                if not index:
+                    callbacks._emit("beforeFrameRender", node, propagate=True)
                 if node.input(0) is None:
-                    raise RuntimeError(f"{node.name()}: {path}: Write requires an input connection")
-            except RuntimeError as exc:
-                if not continueOnError:
-                    raise
-                last_error = exc
-    if last_error is not None:
-        raise last_error
-    if not attempted:
-        raise RuntimeError(f"{node.name()} was disabled for all the frames")
+                    error = RuntimeError(f"{node.name()}: {path}: Write requires an input connection")
+                    if not continueOnError:
+                        raise error
+                    last_error = error
+                    break
+            else:
+                callbacks._emit("afterFrameRender", node, propagate=True)
+        if last_error is not None:
+            raise last_error
+        if not attempted:
+            raise RuntimeError(f"{node.name()} was disabled for all the frames")
+        callbacks._emit("afterRender", node, propagate=True)
+        callbacks._emit("renderProgress", node, propagate=True)
+    finally:
+        callbacks._render_frame.reset(token)

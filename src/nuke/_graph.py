@@ -11,16 +11,43 @@ if TYPE_CHECKING:
 
 from . import _knobs as knobs
 from . import _runtime as profile
+from . import callbacks
 
 
 class Node:
     def __init__(self, node_class: str, name: str):
         self._class = node_class
         self._attached = True
+        self._callbacks_enabled = False
         self._parent: Group | None = None
         self._inputs: dict[int, Node] = {}
         self._knobs: dict[str, knobs.Knob] = {}
         self._init_knobs(node_class, name)
+
+        if node_class == "Root":
+            events = ["onScriptLoad", "onScriptSave", "onScriptClose"]
+        elif node_class == "Preferences":
+            events = []
+        else:
+            events = ["onCreate", "onDestroy", "knobChanged", "updateUI", "autolabel"]
+            if node_class == "Write":
+                events += ["beforeRender", "afterRender", "beforeFrameRender", "afterFrameRender", "renderProgress"]
+            if node_class == "Viewer":
+                events += ["beforeReplay", "afterReplay", "beforeRecording", "afterRecording"]
+        for event in events:
+            self.addKnob(knobs.PythonKnob(event, ""))
+        self._callbacks_enabled = True
+
+    def _notify_changed(self, knob: knobs.Knob) -> None:
+        if self._callbacks_enabled:
+            callbacks._emit("knobChanged", self, knob)
+            if self._attached:
+                callbacks._schedule_update(self)
+
+    def _input_changed(self) -> None:
+        knob = knobs.Knob("inputChange")
+        knob._owner = self
+        self._notify_changed(knob)
 
     def _init_knobs(self, node_class: str, name: str) -> None:
         self._add_knobs(profile.knobs[node_class], name)
@@ -197,7 +224,8 @@ class Node:
         if i < 0:
             raise RuntimeError("Input index must be positive")
         if node is None:
-            self._inputs.pop(i, None)
+            if self._inputs.pop(i, None) is not None:
+                self._input_changed()
             return True
         if not isinstance(node, Node):
             raise TypeError("expected a Node or None")
@@ -213,7 +241,9 @@ class Node:
             if upstream not in seen:
                 seen.add(upstream)
                 pending.extend(upstream._inputs.values())
-        self._inputs[i] = node
+        if self._inputs.get(i) is not node:
+            self._inputs[i] = node
+            self._input_changed()
         return True
 
 
@@ -429,7 +459,8 @@ def views() -> list[str]:
 def frame(f: int | None = None) -> int:
     if f is not None:
         _root.setFrame(int(f))
-    return _root._frame
+    current = callbacks._render_frame.get()
+    return _root._frame if current is None or f is not None else current
 
 
 class _Preferences(Node):
@@ -475,6 +506,11 @@ def delete(node: Node | None, /) -> None:
         return
     if not isinstance(node, Node):
         raise TypeError("expecting a Nuke node type")
+    node._require_attached()
+    if getattr(node, "_deleting", False):
+        return
+    node._deleting = True
+    callbacks._emit("onDestroy", node)
     upstream = node.input(0)
     parent = node._parent
     if parent is None:
@@ -533,7 +569,7 @@ def _next_name(base: str, parent: Group) -> str:
     return f"{base}{number}"
 
 
-def _make_node(node_class: str, inputs=(), **options: Any) -> Node:
+def _make_node(node_class: str, inputs=(), *, _user_create=False, **options: Any) -> Node:
     parent = thisGroup()
     from ._viewer import Viewer
     node_type = {"Write": _Write, "Group": Group, "Viewer": Viewer}.get(node_class, Node)
@@ -543,6 +579,9 @@ def _make_node(node_class: str, inputs=(), **options: Any) -> Node:
     if node_class == "Input":
         used = {int(n["number"].value()) for n in parent.nodes() if n.Class() == "Input"}
         node["number"].setValue(next(i for i in range(len(used) + 1) if i not in used))
+    parent._children.append(node)
+    node._callbacks_enabled = not _user_create
+    callbacks._emit("onUserCreate" if _user_create else "onCreate", node)
     try:
         for key, value in options.items():
             knob = node.knob(key)
@@ -557,8 +596,11 @@ def _make_node(node_class: str, inputs=(), **options: Any) -> Node:
     except Exception:
         if node.isSelected():
             node.setSelected(False)
+        parent._children.remove(node)
+        node._attached = False
         raise
-    parent._children.append(node)
+    if node._attached and not _user_create:
+        callbacks._schedule_update(node)
     return node
 
 
@@ -592,37 +634,43 @@ def createNode(node: str, knobs: str = "", inpanel: bool = True) -> Node:
     from ._tcl import split_list
     words = split_list(knobs) if knobs else ()
     selected = selectedNodes()
-    new = _make_node(node)
-    if selected and new.maxInputs():
-        source = selected[0]
-        for child in thisGroup()._children:
-            for slot, connected in list(child._inputs.items()):
-                if connected is source and node != "Viewer":
-                    child.setInput(slot, new)
-        if node == "Switch":
-            for slot, upstream in enumerate(reversed(selected)):
-                new.setInput(slot, upstream)
-        elif node in ("Merge2", "Copy"):
-            ordered = list(reversed(selected))
-            if node == "Copy" and len(selected) > 2:
-                ordered = selected[:2]
-            for slot, upstream in zip([1, 0, *range(3, len(ordered) + 1)], ordered):
-                new.setInput(slot, upstream)
-        else:
-            new.setInput(0, source)
-    for old in selected:
-        old.setSelected(False)
-    for i in range(0, len(words), 2):
-        key = words[i]
-        if i + 1 == len(words):
-            new.setSelected(True)
-            raise RuntimeError(f"{new.name()}.{key}: missing value")
-        knob = new.knob(key)
-        if key == "name":
-            new.setName(words[i + 1])
-        elif knob is not None:
-            knob.fromScript(words[i + 1])
-    new.setSelected(True)
+    new = _make_node(node, _user_create=True)
+    try:
+        if selected and new.maxInputs():
+            source = selected[0]
+            for child in thisGroup()._children:
+                for slot, connected in list(child._inputs.items()):
+                    if connected is source and node != "Viewer":
+                        child.setInput(slot, new)
+            if node == "Switch":
+                for slot, upstream in enumerate(reversed(selected)):
+                    new.setInput(slot, upstream)
+            elif node in ("Merge2", "Copy"):
+                ordered = list(reversed(selected))
+                if node == "Copy" and len(selected) > 2:
+                    ordered = selected[:2]
+                for slot, upstream in zip([1, 0, *range(3, len(ordered) + 1)], ordered):
+                    new.setInput(slot, upstream)
+            else:
+                new.setInput(0, source)
+        for old in selected:
+            old.setSelected(False)
+        for i in range(0, len(words), 2):
+            key = words[i]
+            if i + 1 == len(words):
+                new.setSelected(True)
+                raise RuntimeError(f"{new.name()}.{key}: missing value")
+            knob = new.knob(key)
+            if key == "name":
+                new.setName(words[i + 1])
+            elif knob is not None:
+                knob.fromScript(words[i + 1])
+        new.setSelected(True)
+    finally:
+        new._callbacks_enabled = True
+    callbacks._emit("onCreate", new)
+    if new._attached:
+        callbacks._schedule_update(new)
     if node == "Viewer" and profile.gui and inpanel:
         from ._viewer import Viewer, ViewerWindow
         if isinstance(new, Viewer):
@@ -632,8 +680,12 @@ def createNode(node: str, knobs: str = "", inpanel: bool = True) -> Node:
 
 def scriptClear() -> None:
     _contexts.set(())
+    callbacks._emit("onScriptClose", _root)
+    callbacks._emit("onDestroy", _root)
     for node in _root.nodes():
         delete(node)
+    for key in ("onScriptLoad", "onScriptSave", "onScriptClose"):
+        _root[key].setValue("")
     _root._frame = int(_root._frame != 0)
     for key, schema in profile.knobs["Root"].items():
         _root[key].setValue(schema["default"])
@@ -642,3 +694,4 @@ def scriptClear() -> None:
     _root._restored = True
     from ._viewer import _default_viewer
     _default_viewer()
+    callbacks._emit("onCreate", _root)

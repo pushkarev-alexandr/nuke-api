@@ -96,6 +96,58 @@ class ReferenceBehavior(unittest.TestCase):
         finally:
             nuke.ViewerProcess.unregister("Test process")
 
+    def test_callbacks_for_creation_and_knob_changes(self):
+        events = []
+        def created(stage):
+            events.append((stage, nuke.thisClass(), nuke.thisNode()["size"].value()))
+
+        def changed():
+            events.append((nuke.thisKnob().name(), nuke.thisNode().name()))
+            nuke.thisNode()["label"].setValue("from callback")
+
+        for add, remove, stage in ((nuke.addOnUserCreate, nuke.removeOnUserCreate, "user"),
+                                   (nuke.addOnCreate, nuke.removeOnCreate, "created")):
+            add(created, (stage,), nodeClass="Blur")
+            self.addCleanup(remove, created, (stage,), nodeClass="Blur")
+        a = nuke.nodes.Blur(size=4)
+        b = nuke.createNode("Blur", "size 5", inpanel=False)
+        self.assertEqual(events, [("created", "Blur", 0), ("user", "Blur", 0), ("created", "Blur", 5)])
+        events.clear()
+        nuke.addKnobChanged(changed, node=a)
+        try:
+            a["size"].setValue(8)
+            b["size"].setValue(8)
+            self.assertEqual(events, [("size", a.name())])
+            self.assertEqual(a["label"].value(), "from callback")
+        finally:
+            nuke.removeKnobChanged(changed, node=a)
+        self.assertIsNone(nuke.thisKnob())
+        self.assertIs(nuke.thisNode(), nuke.root())
+
+    def test_render_callbacks_and_filters(self):
+        events = []
+        def record(stage):
+            events.append((stage, nuke.thisClass(), nuke.frame()))
+
+        for name in ("BeforeRender", "BeforeFrameRender", "AfterFrameRender", "AfterRender"):
+            args = (record, (name,))
+            getattr(nuke, "add" + name)(*args)
+            self.addCleanup(getattr(nuke, "remove" + name), *args)
+        with TemporaryDirectory() as directory:
+            nuke.frame(12)
+            w = nuke.nodes.Write(inputs=[nuke.nodes.Constant()],
+                                 file=(Path(directory) / "cb.####.png").as_posix())
+            nuke.execute(w, 2, 3)
+        self.assertEqual(events, [(stage, "Write", frame) for stage, frame in (
+            ("BeforeRender", 12), ("BeforeFrameRender", 2), ("AfterFrameRender", 2),
+            ("BeforeFrameRender", 3), ("AfterFrameRender", 3), ("AfterRender", 3))])
+        def suffix(path, text):
+            return path + text
+        for text in ("a", "b"):
+            nuke.addFilenameFilter(suffix, (text,))
+            self.addCleanup(nuke.removeFilenameFilter, suffix, (text,))
+        self.assertEqual(nuke.callbacks.filenameFilter("file"), "fileba")
+
     def test_write_format_controls(self):
         w = nuke.nodes.Write(file="output.exr")
         self.assertIsNone(w.knob("metadata"))
