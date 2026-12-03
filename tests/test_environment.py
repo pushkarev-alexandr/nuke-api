@@ -126,6 +126,63 @@ class EnvironmentTests(unittest.TestCase):
         """, mode="GUI")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_python_panel_model(self):
+        result = run_python("""
+            import sys
+            from nukescripts.panels import PythonPanel
+            import nuke, nukescripts
+            assert nukescripts.PythonPanel is PythonPanel
+            panel = PythonPanel("Settings", "studio.settings")
+            knob = nuke.String_Knob("path", "Path")
+            panel.addKnob(knob)
+            assert panel.knobs()["path"] is knob and isinstance(knob.node(), nuke.PanelNode)
+            assert knob.node() not in nuke.allNodes()
+            knob.setValue("one two")
+            saved = panel.writeKnobs(nuke.TO_SCRIPT | nuke.WRITE_ALL)
+            knob.setValue("")
+            assert panel.readKnobs(saved) and knob.value() == "one two"
+            panel.removeKnob(knob)
+            assert "path" not in panel.knobs() and knob.node() is None
+            assert "PySide6" not in sys.modules
+        """)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(importlib.util.find_spec("PySide6"), "PySide6 required")
+    def test_python_panel_modal(self):
+        result = run_python("""
+            import nuke, nukescripts
+            from PySide6 import QtCore, QtWidgets
+            changes = []
+            class Settings(nukescripts.PythonPanel):
+                def knobChanged(self, knob):
+                    assert knob is nuke.thisKnob()
+                    changes.append(knob.name())
+                    if knob is toggle:
+                        name.setEnabled(toggle.value())
+            panel = Settings("Settings")
+            name = nuke.String_Knob("text", "Text")
+            toggle = nuke.Boolean_Knob("edit", "Edit")
+            panel.addKnob(name)
+            panel.addKnob(toggle)
+            observed = []
+            def edit():
+                dialog = QtWidgets.QApplication.activeModalWidget()
+                dialog.findChild(QtWidgets.QCheckBox, "edit").click()
+                dialog.findChild(QtWidgets.QLineEdit, "text").setText("edited")
+                observed.append(name.value())
+                dialog.findChild(QtWidgets.QPushButton, "OK").click()
+            QtCore.QTimer.singleShot(0, edit)
+            assert panel.showModalDialog()
+            assert observed == ["edited"] and changes == ["showPanel", "edit", "text", "OK"]
+            QtCore.QTimer.singleShot(0, panel.cancel)
+            assert panel.showModalDialog() is False and name.value() == "edited"
+            panel.show()
+            name.setValue("modeless")
+            assert changes[-1] == "text"
+            panel.close()
+        """, mode="GUI")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_temp_dir_at_import(self):
         for configured in (False, True):
             with self.subTest(configured=configured):

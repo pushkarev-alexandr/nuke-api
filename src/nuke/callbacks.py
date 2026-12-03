@@ -45,32 +45,26 @@ def _at(node, knob=None):
         _context.reset(token)
 
 
-def _registration(event, default="*"):
-    def change(remove, call, args, kwargs, nodeClass, node=None):
-        if not callable(call):
-            raise ValueError("call must be a callable")
-        if kwargs is not None and not isinstance(kwargs, dict):
-            raise ValueError("kwargs must be a dictionary")
-        entry = (call, args if isinstance(args, tuple) else (args,), kwargs or {}, node)
-        entries = _registry[event, nodeClass]
-        if entry in entries:
-            entries.remove(entry)
-        if not remove:
-            entries.append(entry)
+def _register(event, remove, call, args, kwargs, nodeClass, node=None):
+    if not callable(call):
+        raise ValueError("call must be a callable")
+    if kwargs is not None and not isinstance(kwargs, dict):
+        raise ValueError("kwargs must be a dictionary")
+    entry = (call, args if isinstance(args, tuple) else (args,), kwargs or {}, node)
+    entries = _registry[event, nodeClass]
+    if entry in entries:
+        entries.remove(entry)
+    if not remove:
+        entries.append(entry)
 
+
+def _registration(event, default="*"):
     def add(call, args=(), kwargs=None, nodeClass=default):
-        change(False, call, args, kwargs, nodeClass)
+        _register(event, False, call, args, kwargs, nodeClass)
 
     def remove(call, args=(), kwargs=None, nodeClass=default):
-        change(True, call, args, kwargs, nodeClass)
+        _register(event, True, call, args, kwargs, nodeClass)
 
-    if event == "knobChanged":
-        def add_for_node(call, args=(), kwargs=None, nodeClass=default, node=None):
-            change(False, call, args, kwargs, nodeClass, node)
-
-        def remove_for_node(call, args=(), kwargs=None, nodeClass=default, node=None):
-            change(True, call, args, kwargs, nodeClass, node)
-        return add_for_node, remove_for_node
     return add, remove
 
 
@@ -201,7 +195,14 @@ onCreate = _dispatch("onCreate")
 addOnDestroy, removeOnDestroy = _registration("onDestroy", "*")
 onDestroy = _dispatch("onDestroy")
 
-addKnobChanged, removeKnobChanged = _registration("knobChanged", "*")
+def addKnobChanged(call, args=(), kwargs=None, nodeClass="*", node=None):
+    _register("knobChanged", False, call, args, kwargs, nodeClass, node)
+
+
+def removeKnobChanged(call, args=(), kwargs=None, nodeClass="*", node=None):
+    _register("knobChanged", True, call, args, kwargs, nodeClass, node)
+
+
 knobChanged = _dispatch("knobChanged")
 
 addUpdateUI, removeUpdateUI = _registration("updateUI", "*")

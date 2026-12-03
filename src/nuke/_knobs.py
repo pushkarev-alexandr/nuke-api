@@ -11,12 +11,63 @@ if TYPE_CHECKING:
     from ._graph import Node
 
 
+DISABLED = 128
+NO_ANIMATION = 256
+INVISIBLE = 1024
+STARTLINE = 4096
+ENDLINE = 8192
+NO_UNDO = 524288
+ALWAYS_SAVE = 1048576
+READ_ONLY = 268435456
+
+
 class Knob:
     def __init__(self, name: str, label: str | None = None):
         self._name = name
         self._label = name if label is None else label
         self._value: Any = None
         self._owner: Node | None = None
+        self._flags = 0
+        self._tooltip = ""
+
+    def _appearance_changed(self) -> None:
+        refresh = getattr(self._owner, "_refresh_editor", None)
+        if refresh is not None:
+            refresh(self)
+
+    def setFlag(self, flag: int) -> None:
+        self._flags |= flag
+        self._appearance_changed()
+
+    def clearFlag(self, flag: int) -> None:
+        self._flags &= ~flag
+        self._appearance_changed()
+
+    def getFlag(self, flag: int) -> bool:
+        return bool(self._flags & flag)
+
+    def setEnabled(self, enabled: bool) -> None:
+        (self.clearFlag if enabled else self.setFlag)(DISABLED)
+
+    def enabled(self) -> bool:
+        return not self.getFlag(DISABLED)
+
+    def setVisible(self, visible: bool) -> None:
+        (self.clearFlag if visible else self.setFlag)(INVISIBLE)
+
+    def visible(self) -> bool:
+        return not self.getFlag(INVISIBLE)
+
+    def setTooltip(self, text: str) -> None:
+        self._tooltip = text
+        self._appearance_changed()
+
+    def tooltip(self) -> str:
+        return self._tooltip
+
+    def setLabel(self, text: str) -> None:
+        self._label = text
+        self._appearance_changed()
 
     def name(self) -> str:
         return self._name
@@ -103,6 +154,43 @@ class String_Knob(Knob):
 
     def fromScript(self, text: str) -> bool | None:
         return self._assign(text)
+
+
+class Text_Knob(String_Knob):
+    def __init__(self, name: str, label: str = "", value: str = ""):
+        super().__init__(name, label)
+        self.setValue(value)
+
+
+class Script_Knob(String_Knob):
+    def __init__(self, name: str, label: str = "", command: str = ""):
+        super().__init__(name, label)
+        self.setValue(command)
+
+    def setCommand(self, command: str) -> None:
+        self.setValue(command)
+
+    def execute(self):
+        from . import callbacks
+        owner = self.node()
+        with callbacks._at(owner or callbacks.thisNode(), self):
+            result = self._run() if self.value() else None
+        if owner is not None:
+            owner._notify_changed(self)
+        return result
+
+    def _run(self):
+        from ._tcl import tcl
+        return tcl(self.value())
+
+
+class PyScript_Knob(Script_Knob):
+    def _run(self):
+        import __main__
+        import nuke
+        namespace = __main__.__dict__
+        namespace.setdefault("nuke", nuke)
+        exec(self.value(), namespace)
 
 
 class PythonKnob(String_Knob):

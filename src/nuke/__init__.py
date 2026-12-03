@@ -39,14 +39,20 @@ from .callbacks import (
 )
 from . import nodes as nodes
 from ._graph import (
-    Group as Group, Node as Node, Root as Root, allNodes as allNodes,
+    Group as Group, Node as Node, PanelNode as PanelNode, Root as Root, allNodes as allNodes,
     thisGroup as thisGroup,
     createNode as createNode, delete as delete, frame as frame, root as root, scriptClear as scriptClear,
     selectedNode as selectedNode, selectedNodes as selectedNodes, toNode as toNode, views as views,
 )
 from ._exceptions import CancelledError as CancelledError, ColorspaceLookupError as ColorspaceLookupError
 from ._gui import ask as ask, askWithCancel as askWithCancel, getInput as getInput, message as message
+TO_SCRIPT, TO_VALUE, WRITE_USER_KNOB_DEFS, WRITE_ALL, WRITE_NON_DEFAULT_ONLY = 1, 2, 4, 8, 16
+
 from ._knobs import (
+    DISABLED as DISABLED, NO_ANIMATION as NO_ANIMATION, INVISIBLE as INVISIBLE,
+    STARTLINE as STARTLINE, ENDLINE as ENDLINE, NO_UNDO as NO_UNDO, READ_ONLY as READ_ONLY,
+    ALWAYS_SAVE as ALWAYS_SAVE, Text_Knob as Text_Knob, Script_Knob as Script_Knob,
+    PyScript_Knob as PyScript_Knob,
     AColor_Knob as AColor_Knob, XY_Knob as XY_Knob, BBox_Knob as BBox_Knob,
     PythonKnob as PythonKnob, Obsolete_Knob as Obsolete_Knob, Format as Format, Format_Knob as Format_Knob, ShuffleLinks as ShuffleLinks,
     Array_Knob as Array_Knob, Boolean_Knob as Boolean_Knob,

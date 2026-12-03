@@ -303,6 +303,40 @@ GUI mode also provides `nuke.message()`, `nuke.ask()`, `nuke.askWithCancel()`, a
 
 Scripts can also raise or catch `nuke.ColorspaceLookupError` for colorspace lookup failures. Both public exception classes inherit directly from Python's `Exception`.
 
+### PythonPanel
+
+Subclass `nukescripts.PythonPanel` to build a dialog whose controls are Nuke
+knobs. Both `nukescripts.PythonPanel` and `nukescripts.panels.PythonPanel`
+refer to the same class.
+
+```python
+import nuke
+import nukescripts
+
+class ExportPanel(nukescripts.PythonPanel):
+    def __init__(self):
+        super().__init__("Export settings", "studio.export")
+        self.path = nuke.File_Knob("path", "Output file")
+        self.addKnob(self.path)
+
+if nuke.GUI:
+    panel = ExportPanel()
+    if panel.showModalDialog():
+        print(panel.path.value())
+```
+
+`show()` opens a modeless dialog. `showModalDialog()` returns True for OK
+and False for Cancel. Edits update the original knobs immediately and remain
+available after Cancel. Override `knobChanged(self, knob)` to react to edits
+or button clicks. The callback has the panel's own node and knob context.
+
+The panel model works in terminal mode. Display uses PySide6 in GUI mode
+with a Nuke 16 or 17 profile. Supported controls include text, numbers,
+checkboxes, enumerations, file paths and script buttons. `readKnobs()` and
+`writeKnobs(nuke.TO_SCRIPT | nuke.WRITE_ALL)` round-trip existing knob values.
+Docking into a Nuke workspace, native tab layouts and serialization of user
+knob definitions are outside this implementation.
+
 ### Simple panels
 
 `nuke.Panel` builds a modal form with text, password, multiline and notepad fields, checkboxes, enumeration menus, numeric expressions, script fields, and file, clip, font, and color pickers. This example works in Foundry Nuke and in this library with `NUKE_API_MODE=GUI` and a Nuke 16 or 17 profile.

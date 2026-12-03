@@ -26,7 +26,7 @@ class Node:
 
         if node_class == "Root":
             events = ["onScriptLoad", "onScriptSave", "onScriptClose"]
-        elif node_class == "Preferences":
+        elif node_class in ("Preferences", "PanelNode"):
             events = []
         else:
             events = ["onCreate", "onDestroy", "knobChanged", "updateUI", "autolabel"]
@@ -245,6 +245,26 @@ class Node:
             self._inputs[i] = node
             self._input_changed()
         return True
+
+
+class PanelNode(Node):
+    def __init__(self):
+        super().__init__("PanelNode", "PanelNode")
+
+    def _init_knobs(self, node_class: str, name: str) -> None:
+        knob = knobs.String_Knob("name")
+        knob.setValue(name)
+        self.addKnob(knob)
+        self.addKnob(knobs.PythonKnob("knobChanged"))
+
+    def removeKnob(self, knob: knobs.Knob) -> None:
+        if knob.node() is not self or knob.name() in ("name", "knobChanged"):
+            raise ValueError("knob is not a user knob of this panel")
+        del self._knobs[knob.name()]
+        knob._owner = None
+
+    def _notify_changed(self, knob: knobs.Knob) -> None:
+        callbacks._emit("knobChanged", self, knob)
 
 
 class _Write(Node):
