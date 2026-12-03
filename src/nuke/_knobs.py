@@ -21,6 +21,9 @@ ALWAYS_SAVE = 1048576
 READ_ONLY = 268435456
 
 
+_UNSET = object()
+
+
 class Knob:
     def __init__(self, name: str, label: str | None = None):
         self._name = name
@@ -28,6 +31,7 @@ class Knob:
         self._value: Any = None
         self._owner: Node | None = None
         self._previous_owner: Node | None = None
+        self._default_state = _UNSET
         self._flags = 0
         self._tooltip = ""
 
@@ -88,11 +92,22 @@ class Knob:
     def getValue(self) -> Any:
         return self.value()
 
+    def _state(self):
+        return self._value
+
+    def _remember_default(self) -> None:
+        self._default_state = self._state()
+
+    def notDefault(self) -> bool:
+        return self._default_state is not _UNSET and self._state() != self._default_state
+
     def _assign(self, value: Any) -> bool:
         if self._owner is not None and not self._owner._attached:
             raise ValueError("A PythonObject is not attached to a node")
         if self._value == value:
             return False
+        if self._default_state is _UNSET:
+            self._remember_default()
         self._value = value
         if self._owner is not None:
             self._owner._knob_changed(self)
@@ -132,10 +147,15 @@ class List_Knob(Knob):
     """A list control exposes its rows through the script representation."""
     _text = ""
 
+    def _state(self):
+        return self._text
+
     def toScript(self) -> str:
         return self._text
 
     def fromScript(self, text: str) -> bool:
+        if self._default_state is _UNSET:
+            self._remember_default()
         self._text = text
         return True
 
@@ -510,6 +530,9 @@ class Format:
 
 
 class Format_Knob(Knob):
+    def _state(self):
+        return self.toScript() if self._value is not None else None
+
     def value(self) -> Format:
         if self._value is not None:
             return self._value

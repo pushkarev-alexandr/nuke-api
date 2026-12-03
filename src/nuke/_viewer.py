@@ -25,16 +25,6 @@ class Viewer(Node):
     def maxInputs(self) -> int:
         return 10000
 
-    def setInput(self, i: int, node: Node | None) -> bool:
-        if i >= self.maxInputs():
-            return False
-        return super().setInput(i, node)
-
-    def connectInput(self, i: int, node: Node | None) -> bool:
-        while self.input(i) is not None:
-            i += 1
-        return self.setInput(i, node)
-
     def _image_input(self) -> Node | None:
         return self.input(int(self["input_number"].value()))
 

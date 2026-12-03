@@ -154,6 +154,23 @@ Use `prefs["localCachePath"].evaluate()` to resolve the localization directory. 
 
 On Windows, the first import sets `HOME` to the user's home directory if the variable is missing. An existing `HOME` value takes precedence.
 
+## Node graph methods
+
+Use `dependencies()` for upstream inputs and `dependent()` for downstream
+consumers. The offline graph tracks explicit input pipes (`nuke.INPUTS`).
+`canSetInput()` checks a connection without changing the graph;
+`connectInput()` uses the requested slot or looks for an available input.
+`selectOnly()` selects a node within its group. The position methods
+`xpos()`, `ypos()`, `setXpos()`, `setYpos()` and `setXYpos()` share the
+same coordinates as the Python and Tcl position knobs. Nodes without
+explicit positions get a simple horizontal layout on first position lookup.
+
+`firstFrame()`, `lastFrame()` and `frameRange()` expose the output range.
+For example, a Reformat follows its Read input, including Read start-at and
+offset modes. `pixelAspect()` returns the aspect of the offline output format.
+Use `knob.notDefault()` to check whether a supported knob differs from its
+default, including after resetting the value.
+
 ## User knobs and source metadata
 
 `node.removeKnob(knob)` removes a knob previously added to that node with

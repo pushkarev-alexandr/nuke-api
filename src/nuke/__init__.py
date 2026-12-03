@@ -39,6 +39,8 @@ from .callbacks import (
 )
 from . import nodes as nodes
 from ._graph import (
+    EXPRESSIONS as EXPRESSIONS, INPUTS as INPUTS, HIDDEN_INPUTS as HIDDEN_INPUTS,
+    LINKINPUTS as LINKINPUTS, LINKNODE_INPUTS as LINKNODE_INPUTS,
     Group as Group, Node as Node, PanelNode as PanelNode, Root as Root, allNodes as allNodes,
     thisGroup as thisGroup,
     createNode as createNode, delete as delete, frame as frame, root as root, scriptClear as scriptClear,

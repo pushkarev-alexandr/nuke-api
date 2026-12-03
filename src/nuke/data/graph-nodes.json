@@ -250,6 +250,16 @@
         "type": "AColor_Knob",
         "label": "",
         "default": 0.0
+      },
+      "first": {
+        "type": "Array_Knob",
+        "label": "frame range",
+        "default": 1.0
+      },
+      "last": {
+        "type": "Array_Knob",
+        "label": "",
+        "default": 1.0
       }
     }
   },

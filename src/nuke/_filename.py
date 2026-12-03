@@ -36,6 +36,14 @@ def _frame_expression(expression: str, variables: dict[str, int]) -> float:
     return number(ast.parse(expression, mode="eval").body)
 
 
+def _frame_offset(text: str, mode: str, first: int, is_write: bool) -> int:
+    match = re.match(r"\s*([+-]?[0-9]+)", text)
+    amount = int(match[1]) if match else 0
+    if mode == "start at":
+        return amount - 1 if is_write else first - amount
+    return amount
+
+
 def _file_frame(node: Node, current: int) -> int:
     first, last = node["first"].value(), node["last"].value()
     text = node["frame"].value()
@@ -45,12 +53,7 @@ def _file_frame(node: Node, current: int) -> int:
             value = _frame_expression(text.strip(), {"frame": current, "first": first, "last": last})
             current = int(value) if node.Class() == "Write" else math.floor(value)
         else:
-            # Nuke reads the leading signed integer in start-at and offset mode.
-            match = re.match(r"\s*([+-]?[0-9]+)", text)
-            amount = int(match[1]) if match else 0
-            if mode == "start at":
-                amount = amount - 1 if node.Class() == "Write" else first - amount
-            current += amount
+            current += _frame_offset(text, mode, first, node.Class() == "Write")
     if node.Class() == "Write":
         return current
     if first <= current <= last:

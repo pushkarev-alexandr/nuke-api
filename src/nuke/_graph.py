@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import operator
 import re
 from contextvars import ContextVar
 from pathlib import PurePath
@@ -12,8 +13,12 @@ if TYPE_CHECKING:
 from . import _knobs as knobs
 from . import _runtime as profile
 from . import callbacks
+from ._ranges import FrameRange
 
 
+EXPRESSIONS, INPUTS, HIDDEN_INPUTS, LINKINPUTS, LINKNODE_INPUTS = 1, 2, 4, 8, 16
+_ALL_CONNECTIONS = EXPRESSIONS | INPUTS | HIDDEN_INPUTS | LINKINPUTS | LINKNODE_INPUTS
+_UNPLACED = 1 << 30
 _ALL_METADATA = object()
 
 
@@ -38,6 +43,12 @@ class Node:
                 events += ["beforeRender", "afterRender", "beforeFrameRender", "afterFrameRender", "renderProgress"]
             if node_class == "Viewer":
                 events += ["beforeReplay", "afterReplay", "beforeRecording", "afterRecording"]
+        if node_class not in ("Root", "Preferences", "PanelNode"):
+            for key, initial in (("xpos", _UNPLACED), ("ypos", 0)):
+                coord = knobs._FrameKnob(key, "INVISIBLE")
+                coord.setValue(initial)
+                coord._remember_default()
+                self._attach_knob(coord)
         for event in events:
             self._attach_knob(knobs.PythonKnob(event, ""))
         self._callbacks_enabled = True
@@ -72,6 +83,8 @@ class Node:
             knob.setValue(name if key == "name" and self._class != "Root" else spec["default"])
             if "default_script" in spec:
                 knob.fromScript(spec["default_script"])
+            if key != "name" and not (self._class == "Root" and key in ("format", "proxy_type", "proxy_format")):
+                knob._remember_default()
             self._attach_knob(knob)
 
     def _require_attached(self) -> None:
@@ -151,6 +164,41 @@ class Node:
 
     def height(self) -> int:
         return self.format().height()
+
+    def pixelAspect(self) -> float:
+        return self.format().pixelAspect()
+
+    def _frame_bounds(self) -> tuple[int, int]:
+        cls = self.Class()
+        if cls == "Root":
+            return self.firstFrame(), self.lastFrame()
+        if cls in ("Read", "Constant"):
+            first, last = int(self["first"].value()), int(self["last"].value())
+            if cls == "Read":
+                from ._filename import _frame_offset
+                text, mode = self["frame"].value(), self["frame_mode"].value()
+                if text and mode != "expression":
+                    offset = _frame_offset(text, mode, first, False)
+                    return first - offset, last - offset
+            return first, last
+        if cls == "Viewer":
+            return 1, 1
+        source = self._image_input()
+        if source is not None:
+            return source._frame_bounds()
+        if cls in ("Switch", "NoOp", "Group", "Dot", "Input"):
+            return 1, 1
+        return root().firstFrame(), root().lastFrame()
+
+    def firstFrame(self) -> int:
+        return self._frame_bounds()[0]
+
+    def lastFrame(self) -> int:
+        return self._frame_bounds()[1]
+
+    def frameRange(self) -> FrameRange:
+        first, last = self._frame_bounds()
+        return FrameRange(first, last, 1 if last >= first else -1)
 
     def channels(self) -> list[str]:
         cls = self.Class()
@@ -239,6 +287,58 @@ class Node:
     def isSelected(self) -> bool:
         return bool(self["selected"].value())
 
+    def selectOnly(self) -> None:
+        self._require_attached()
+        if self._parent is None:
+            raise ValueError("Node is not in a DAG")
+        for selected in self._parent._selection.copy():
+            if selected is not self:
+                selected.setSelected(False)
+        self.setSelected(True)
+
+    def _position_knob(self, key: str) -> knobs.Knob:
+        if self is root():
+            raise ValueError("The root node's position is undefined.")
+        return self[key]
+
+    def _place_if_needed(self) -> None:
+        if self._position_knob("xpos").value() == _UNPLACED:
+            siblings = self._parent.nodes() if self._parent else []
+            positions = [n["xpos"].value() for n in siblings if n["xpos"].value() != _UNPLACED]
+            self.setXYpos(int(max(positions, default=-110)) + 110, 0)
+
+    def xpos(self) -> int:
+        self._place_if_needed()
+        return int(self["xpos"].value())
+
+    def ypos(self) -> int:
+        self._place_if_needed()
+        return int(self["ypos"].value())
+
+    def setXpos(self, x: int) -> None:
+        self._position_knob("xpos").setValue(operator.index(x))
+
+    def setYpos(self, y: int) -> None:
+        self._position_knob("ypos").setValue(operator.index(y))
+
+    def setXYpos(self, x: int, y: int) -> None:
+        x, y = operator.index(x), operator.index(y)
+        self.setXpos(x)
+        self.setYpos(y)
+
+    def dependencies(self, what: int = _ALL_CONNECTIONS) -> list[Node]:
+        self._require_attached()
+        if not operator.index(what) & INPUTS:
+            return []
+        return list(dict.fromkeys(self._inputs[i] for i in sorted(self._inputs)))
+
+    def dependent(self, what: int = _ALL_CONNECTIONS, forceEvaluate: bool = True) -> list[Node]:
+        self._require_attached()
+        if not operator.index(what) & INPUTS:
+            return []
+        return [node for node in reversed(allNodes(group=root(), recurseGroups=True))
+                if self in node._inputs.values()]
+
     def input(self, i: int) -> Node | None:
         self._require_attached()
         if i < 0:
@@ -259,18 +359,18 @@ class Node:
             return profile.graph_nodes[self.Class()]["inputs"][1]
         return self.minInputs()
 
-    def setInput(self, i: int, node: Node | None) -> bool:
+    def canSetInput(self, i: int, node: Node | None) -> bool:
         self._require_attached()
-        if i < 0:
-            raise RuntimeError("Input index must be positive")
+        if self is root():
+            raise AttributeError("invalid")
+        if not 0 <= operator.index(i) < 10000:
+            return False
         if node is None:
-            if self._inputs.pop(i, None) is not None:
-                self._input_changed()
             return True
         if not isinstance(node, Node):
-            raise TypeError("expected a Node or None")
+            raise TypeError("expecting a Nuke node type")
         node._require_attached()
-        if node._parent is not self._parent:
+        if node is root():
             return False
         pending = [node]
         seen = set()
@@ -281,10 +381,40 @@ class Node:
             if upstream not in seen:
                 seen.add(upstream)
                 pending.extend(upstream._inputs.values())
+        return True
+
+    def setInput(self, i: int, node: Node | None) -> bool:
+        if i < 0:
+            raise RuntimeError("Input index must be positive")
+        if not self.canSetInput(i, node):
+            return False
+        if node is None:
+            if self._inputs.pop(i, None) is not None:
+                self._input_changed()
+            return True
         if self._inputs.get(i) is not node:
             self._inputs[i] = node
             self._input_changed()
         return True
+
+    def connectInput(self, i: int, node: Node | None) -> bool:
+        self._require_attached()
+        if self is root():
+            raise AttributeError("invalid")
+        capacity = self.maxInputs()
+        if not capacity:
+            return False
+        cls = self.Class()
+        limit = min(capacity, max(self.minInputs(), self.inputs()) + 1)
+        requested = operator.index(i)
+        fallback = 1 if cls in ("Copy", "Merge2") else 0
+        slot = requested if 0 <= requested < limit else fallback
+        if self.input(slot) is not None:
+            candidates = range(limit)
+            if cls in ("Copy", "Merge2"):
+                candidates = [1, 0, *range(3, limit)] + ([2] if cls == "Copy" else [])
+            slot = next((idx for idx in candidates if self.input(idx) is None), slot)
+        return self.setInput(slot, node)
 
 
 class PanelNode(Node):
@@ -633,8 +763,9 @@ def delete(node: Node | None, /) -> None:
     from ._viewer import Viewer, _windows
     if isinstance(node, Viewer):
         _windows.pop(node, None)
+    downstream = node.dependent()
     parent._children.remove(node)
-    for child in parent._children:
+    for child in downstream:
         for slot, source in list(child._inputs.items()):
             if source is node:
                 child.setInput(slot, upstream)

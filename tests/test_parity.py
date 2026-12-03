@@ -25,6 +25,56 @@ class ReferenceBehavior(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "not in GUI mode"):
                 nuke.menu(name)
 
+    def test_node_frame_range_and_aspect(self):
+        r = nuke.nodes.Read(first=1001, last=1050)
+        ref = nuke.nodes.Reformat(inputs=[r])
+        for mode, value, first, last in (("expression", "", 1001, 1050), ("offset", "3", 998, 1047),
+                                         ("start at", "1", 1, 50)):
+            r["frame_mode"].setValue(mode)
+            r["frame"].setValue(value)
+            self.assertEqual((ref.firstFrame(), ref.lastFrame()), (first, last))
+            self.assertEqual(str(ref.frameRange()), f"{first}-{last}")
+        c = nuke.nodes.Constant(format="PAL", first=10, last=20)
+        switch = nuke.nodes.Switch(inputs=[r, c], which=1)
+        self.assertEqual(str(switch.frameRange()), "10-20")
+        self.assertAlmostEqual(switch.pixelAspect(), c["format"].value().pixelAspect())
+
+    def test_graph_connection_methods(self):
+        a, b = nuke.nodes.Constant(), nuke.nodes.Read()
+        blur = nuke.nodes.Blur()
+        self.assertTrue(blur.canSetInput(0, a))
+        self.assertIsNone(blur.input(0))
+        self.assertTrue(blur.connectInput(0, a))
+        self.assertTrue(blur.connectInput(0, b))
+        self.assertEqual(blur.dependencies(nuke.INPUTS), [a, b])
+        self.assertEqual(blur.dependencies(nuke.HIDDEN_INPUTS | nuke.EXPRESSIONS), [])
+        self.assertFalse(a.canSetInput(0, blur))
+        self.assertEqual(b.dependent(nuke.INPUTS, False), [blur])
+        blur.setInput(1, a)
+        self.assertEqual(blur.dependencies(), [a])
+        self.assertEqual(b.dependent(), [])
+        self.assertFalse(b.connectInput(0, a))
+
+    def test_dag_position_selection_and_defaults(self):
+        a, b = nuke.nodes.Blur(), nuke.nodes.Blur()
+        a.setXYpos(-30, 71)
+        a.setXpos(-40)
+        a["ypos"].setValue(80)
+        self.assertEqual((a.xpos(), a.ypos()), (-40, 80))
+        self.assertEqual(a["xpos"].value(), -40)
+        a.setYpos(-9)
+        self.assertEqual(a["ypos"].value(), -9)
+        a.setSelected(True)
+        b.selectOnly()
+        self.assertEqual(nuke.selectedNodes(), [b])
+        self.assertTrue(b["name"].notDefault())
+        self.assertFalse(b["size"].notDefault())
+        b["size"].setValue(10)
+        self.assertTrue(b["size"].notDefault())
+        b["size"].setValue(0)
+        self.assertFalse(b["size"].notDefault())
+        self.assertTrue(b["selected"].notDefault())
+
     def test_remove_user_knob(self):
         read, other = nuke.nodes.Read(), nuke.nodes.Blur()
         knob = nuke.String_Knob("proxy_state", "Proxy state")
