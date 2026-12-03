@@ -11,6 +11,37 @@
           "12 bit",
           "16 bit"
         ]
+      },
+      "bigEndian": {
+        "type": "Boolean_Knob",
+        "label": "big endian",
+        "default": true
+      },
+      "fill": {
+        "type": "Boolean_Knob",
+        "label": "",
+        "default": false
+      },
+      "transfer": {
+        "type": "Enumeration_Knob",
+        "label": "",
+        "default": "(auto detect)",
+        "values": [
+          "user-defined",
+          "printing density",
+          "linear",
+          "log",
+          "unspecified video",
+          "SMPTE 240M",
+          "CCIR 709-1",
+          "CCIR 601-2 system B/G",
+          "CCIR 601-2 system M",
+          "NTSC",
+          "PAL",
+          "Z linear",
+          "Z homogeneous",
+          "(auto detect)"
+        ]
       }
     },
     "exr": {
@@ -62,6 +93,16 @@
         "type": "Array_Knob",
         "label": "quality",
         "default": 0.75
+      },
+      "_jpeg_sub_sampling": {
+        "type": "Enumeration_Knob",
+        "label": "sub-sampling",
+        "default": "4:1:1",
+        "values": [
+          "4:1:1",
+          "4:2:2",
+          "4:4:4"
+        ]
       }
     },
     "mov": {
@@ -103,6 +144,124 @@
           "jpeg\tPhoto - JPEG",
           "png \tPNG",
           "v210\tUncompressed"
+        ]
+      },
+      "mov_prores_codec_profile": {
+        "type": "Enumeration_Knob",
+        "label": "Codec Profile",
+        "default": "ProRes 4:2:2 HQ 10-bit",
+        "values": [
+          "ProRes 4:4:4:4 XQ 12-bit",
+          "ProRes 4:4:4:4 12-bit",
+          "ProRes 4:2:2 HQ 10-bit",
+          "ProRes 4:2:2 10-bit",
+          "ProRes 4:2:2 LT 10-bit",
+          "ProRes 4:2:2 Proxy 10-bit"
+        ]
+      },
+      "mov_h264_codec_profile": {
+        "type": "Enumeration_Knob",
+        "label": "Codec Profile",
+        "default": "High 4:2:0 8-bit",
+        "values": [
+          "Main 4:2:0 8-bit",
+          "High 4:2:0 8-bit"
+        ]
+      },
+      "mov64_quality": {
+        "type": "Enumeration_Knob",
+        "label": "Quality",
+        "default": "High",
+        "values": [
+          "Best",
+          "High",
+          "Medium",
+          "Low",
+          "Least",
+          "Custom"
+        ]
+      },
+      "mov64_bitrate": {
+        "type": "Array_Knob",
+        "label": "Bitrate",
+        "default": 20000.0
+      },
+      "mov64_bitrate_tolerance": {
+        "type": "Array_Knob",
+        "label": "Bitrate Tolerance",
+        "default": 4000000.0
+      },
+      "mov64_quality_min": {
+        "type": "Array_Knob",
+        "label": "Quantizer Min",
+        "default": 1.0
+      },
+      "mov64_quality_max": {
+        "type": "Array_Knob",
+        "label": "Quantizer Max",
+        "default": 3.0
+      },
+      "mov64_gop_size": {
+        "type": "Array_Knob",
+        "label": "GOP Size",
+        "default": 12.0
+      },
+      "mov64_b_frames": {
+        "type": "Array_Knob",
+        "label": "B Frames",
+        "default": 0.0
+      },
+      "mov64_fps": {
+        "type": "Array_Knob",
+        "label": "FPS",
+        "default": 24.0
+      },
+      "mov64_fast_start": {
+        "type": "Boolean_Knob",
+        "label": "Fast Start",
+        "default": true
+      },
+      "mov64_write_timecode": {
+        "type": "Boolean_Knob",
+        "label": "Write Timecode",
+        "default": true
+      },
+      "mov64_ycbcr_matrix_type": {
+        "type": "Enumeration_Knob",
+        "label": "YCbCr Matrix",
+        "default": "Auto",
+        "values": [
+          "Auto",
+          "Rec 601",
+          "Rec 709"
+        ]
+      },
+      "dataRange": {
+        "type": "Enumeration_Knob",
+        "label": "Data Range",
+        "default": "Video Range",
+        "values": [
+          "Full Range",
+          "Video Range"
+        ]
+      },
+      "mov64_audiofile": {
+        "type": "File_Knob",
+        "label": "Audio File",
+        "default": ""
+      },
+      "mov64_audio_offset": {
+        "type": "Array_Knob",
+        "label": "Audio Offset",
+        "default": 0.0
+      },
+      "mov64_units": {
+        "type": "Enumeration_Knob",
+        "label": "Units",
+        "default": "Seconds",
+        "values": [
+          "Seconds",
+          "Frames"
         ]
       }
     },
@@ -235,6 +394,112 @@
           ]
         }
       }
+    },
+    "17": {
+      "mov": {
+        "mov64_ycbcr_matrix_type": {
+          "type": "Enumeration_Knob",
+          "label": "YCbCr Matrix",
+          "default": "Auto",
+          "values": [
+            "Auto",
+            "Rec 601",
+            "Rec 709",
+            "Rec 2020"
+          ]
+        },
+        "mov64_color_primaries": {
+          "type": "Enumeration_Knob",
+          "label": "Color Primaries",
+          "default": "Auto (Use Legacy Assignment)",
+          "values": [
+            "Auto (Use Legacy Assignment)",
+            "BT.709 (Rec 709)",
+            "Unspecified",
+            "Reserved",
+            "BT.470M (NTSC 1953)",
+            "BT.470BG (PAL/SECAM)",
+            "SMPTE 170M (NTSC 1987)",
+            "SMPTE 240M",
+            "Film",
+            "BT.2020 (Rec 2020)",
+            "SMPTE ST 428-1 (CIE 1931 XYZ)",
+            "DCI-P3 (SMPTE ST 431-2)",
+            "Display P3 (SMPTE ST 432-1)",
+            "JEDEC P22 (EBU Tech. 3213-E)",
+            "Custom"
+          ]
+        },
+        "mov64_transfer_function": {
+          "type": "Enumeration_Knob",
+          "label": "Transfer Function",
+          "default": "Auto (Use Legacy Assignment)",
+          "values": [
+            "Auto (Use Legacy Assignment)",
+            "BT.709 (Rec 709)",
+            "Unspecified",
+            "Reserved",
+            "Gamma 2.2 (BT.470M)",
+            "Gamma 2.8 (BT.470BG)",
+            "SMPTE 170M (BT.601)",
+            "SMPTE 240M",
+            "Linear",
+            "Log (100:1)",
+            "Log Square-Root (316:1)",
+            "IEC 61966-2-4",
+            "BT.1361 Extended Color Gamut",
+            "sRGB (IEC 61966-2-1)",
+            "BT.2020 10-bit",
+            "BT.2020 12-bit",
+            "PQ (SMPTE ST 2084)",
+            "SMPTE ST 428-1",
+            "HLG (ARIB STD-B67)",
+            "Custom"
+          ]
+        },
+        "mov64_custom_color_primaries": {
+          "type": "Array_Knob",
+          "label": "Value",
+          "default": 1.0
+        },
+        "mov64_custom_transfer_function": {
+          "type": "Array_Knob",
+          "label": "Value",
+          "default": 1.0
+        }
+      }
     }
+  },
+  "h264_quality_presets": {
+    "Best": [
+      50000,
+      0,
+      1,
+      1
+    ],
+    "High": [
+      28000,
+      0,
+      1,
+      3
+    ],
+    "Medium": [
+      18000,
+      0,
+      3,
+      7
+    ],
+    "Low": [
+      11000,
+      0,
+      6,
+      15
+    ],
+    "Least": [
+      4000,
+      0,
+      12,
+      23
+    ]
   }
 }

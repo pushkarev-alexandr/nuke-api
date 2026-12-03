@@ -183,6 +183,79 @@ class ReferenceBehavior(unittest.TestCase):
         self.assertEqual(w["mov64_codec"].value(), "h264")
         self.assertIsNone(w.knob("_jpeg_quality"))
 
+    def test_write_jpeg_dpx_controls(self):
+        w = nuke.nodes.Write()
+        w["file"].fromUserText("image.jpg")
+        self.assertEqual(w["_jpeg_sub_sampling"].values(), ["4:1:1", "4:2:2", "4:4:4"])
+        w["_jpeg_sub_sampling"].setValue("4:4:4")
+        self.assertEqual(w["_jpeg_sub_sampling"].value(), "4:4:4")
+        w["file_type"].setValue("dpx")
+        self.assertIsNone(w.knob("_jpeg_sub_sampling"))
+        self.assertTrue(w["bigEndian"].value())
+        self.assertFalse(w["fill"].value())
+        self.assertEqual(w["transfer"].value(), "(auto detect)")
+        self.assertEqual(len(w["transfer"].values()), 14)
+        w["transfer"].setValue("printing density")
+        self.assertEqual(w["transfer"].value(), "printing density")
+        w["file_type"].setValue("jpeg")
+        self.assertEqual(w["_jpeg_sub_sampling"].value(), "4:1:1")
+        for key in ("bigEndian", "fill", "transfer"):
+            self.assertIsNone(w.knob(key))
+
+    def test_mov_profiles_and_settings(self):
+        nuke.root()["fps"].setValue(25)
+        w = nuke.nodes.Write(file_type="mov")
+        self.assertEqual(w["mov64_fps"].value(), 25)
+        self.assertEqual(w["mov64_units"].values(), ["Seconds", "Frames"])
+        self.assertTrue(w["mov64_write_timecode"].value())
+        self.assertTrue(w["mov64_fast_start"].value())
+        self.assertFalse(w["dataRange"].enabled())
+        w["mov64_audiofile"].setValue("mix.wav")
+        w["mov64_audio_offset"].setValue(1.5)
+        w["mov64_codec"].setValue("h264")
+        prores = w["mov_prores_codec_profile"]
+        self.assertFalse(prores.visible())
+        self.assertFalse(prores.enabled())
+        prores.setValue("ProRes 4:2:2 Proxy 10-bit")
+        w["mov_h264_codec_profile"].setValue("Main 4:2:0 8-bit")
+        self.assertTrue(w["mov64_quality"].visible())
+        w["mov64_gop_size"].setValue(24)
+        w["mov64_b_frames"].setValue(2)
+        for preset, bitrate, minimum, maximum in (
+            ("Best", 50000, 1, 1), ("High", 28000, 1, 3), ("Medium", 18000, 3, 7),
+            ("Low", 11000, 6, 15), ("Least", 4000, 12, 23)
+        ):
+            w["mov64_quality"].setValue(preset)
+            self.assertEqual([w[k].value() for k in ("mov64_bitrate", "mov64_bitrate_tolerance",
+                                                      "mov64_quality_min", "mov64_quality_max")],
+                             [bitrate, 0, minimum, maximum])
+        w["mov64_quality"].setValue("Custom")
+        self.assertEqual(w["mov64_bitrate"].value(), 4000)
+        w["mov64_quality"].setValue("High")
+        nuke.tcl("knob", w.name() + ".mov64_bitrate", "9000")
+        self.assertEqual(w["mov64_quality"].value(), "Custom")
+        w["mov64_codec"].setValue("appr")
+        self.assertEqual(prores.value(), "ProRes 4:2:2 Proxy 10-bit")
+        self.assertTrue(prores.visible())
+        self.assertFalse(w["mov64_bitrate"].visible())
+        self.assertEqual(w["mov64_bitrate"].value(), 9000)
+        w["mov64_codec"].setValue("h264")
+        self.assertEqual(w["mov64_quality"].value(), "High")
+        self.assertEqual(w["mov64_bitrate"].value(), 28000)
+        self.assertEqual(w["mov64_gop_size"].value(), 24)
+        self.assertEqual(w["mov64_b_frames"].value(), 2)
+        if nuke.NUKE_VERSION_MAJOR >= 17:
+            for suffix in ("color_primaries", "transfer_function"):
+                custom = w["mov64_custom_" + suffix]
+                self.assertFalse(custom.visible())
+                w["mov64_" + suffix].setValue("Custom")
+                self.assertTrue(custom.visible())
+                self.assertTrue(custom.enabled())
+        else:
+            self.assertIsNone(w.knob("mov64_color_primaries"))
+        w["file_type"].setValue("jpeg")
+        self.assertIsNone(w.knob("mov64_audiofile"))
+
     def test_write_frame_numbering(self):
         w = nuke.nodes.Write(file="out.[frame].####.exr")
         nuke.frame(15)

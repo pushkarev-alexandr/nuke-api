@@ -39,3 +39,6 @@ assert_type(nuke.activeViewer(), nuke.ViewerWindow | None)
 
 assert_type(nuke.thisNode(), nuke.Node)
 assert_type(nuke.thisKnob(), nuke.Knob | None)
+
+assert_type(nuke.createNode("Write")["mov_prores_codec_profile"], nuke.Enumeration_Knob)
+assert_type(nuke.nodes.Write().knob("mov64_audiofile"), nuke.File_Knob | None)

@@ -58,6 +58,7 @@ for _node_class, _overrides in _schema["overrides"].items():
     knobs[_node_class].update(_overrides)
 colors = _data(_schema["colors"])
 _writers = _data("write-formats.json")
+h264_quality_presets = _writers["h264_quality_presets"]
 write_formats = _writers["formats"]
 for _format, _overrides in _writers["overrides"].get(str(major), {}).items():
     write_formats[_format].update(_overrides)

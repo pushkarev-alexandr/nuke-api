@@ -158,7 +158,25 @@ On Windows, the first import sets `HOME` to the user's home directory if the var
 
 Write supports `frame_mode`, `frame`, `premultiplied`, and `create_directories`. Output numbering uses the Write frame expression or offset. In `start at` mode timeline frame 1 maps to the specified output frame. Directory creation and premultiplication are stored as settings during offline execution.
 
-Selecting a Write `file_type` installs the matching format controls. EXR exposes `metadata`, `compression`, `datatype`, and `dw_compression_level`. MOV exposes `mov64_format` and `mov64_codec`. PNG and TIFF have their own datatype menus, TIFF also has compression, and JPEG exposes `_jpeg_quality`. Switching writers removes the previous controls from Python and Tcl. Switching back creates fresh controls with their defaults. Look up format knobs after selecting the writer. Calling `fromUserText()` on the file or proxy knob selects the writer from the extension. Assigning a path with `setValue()` preserves the current writer.
+Selecting a Write `file_type` installs the matching format controls. EXR exposes `metadata`, `compression`, `datatype`, and `dw_compression_level`. PNG and TIFF have their own datatype menus, TIFF also has compression, and JPEG exposes `_jpeg_quality` and `_jpeg_sub_sampling`. DPX exposes `datatype`, `bigEndian`, `fill`, and `transfer`. Switching writers removes the previous controls from Python and Tcl. Switching back creates fresh controls with their defaults. Look up format knobs after selecting the writer. Calling `fromUserText()` on the file or proxy knob selects the writer from the extension. Assigning a path with `setValue()` preserves the current writer.
+
+For MOV, set `mov64_codec` to `appr` (Apple ProRes) or `h264`. For example:
+
+```python
+write = nuke.nodes.Write(file_type="mov")
+write["mov64_codec"].setValue("appr")
+write["mov_prores_codec_profile"].setValue("ProRes 4:2:2 Proxy 10-bit")
+```
+
+Both codec profile knobs remain accessible across codec switches. Selecting H.264
+applies its High preset. Its quality presets update bitrate, tolerance and the
+minimum/maximum quantizers. Editing any of these four values selects Custom.
+GOP size and B-frame count are independent. Shared MOV settings include FPS
+(initially the project FPS), fast start, timecode, audio file and offset/units,
+YCbCr matrix and data range. Nuke 17 profiles also include color primaries and
+transfer function menus with custom values. These settings are kept in memory
+during dry-run execution.
+
 
 `nuke.execute(write, first, last, incr=1)` simulates a Write over an inclusive integer frame range. It accepts a node or its name and defaults to the Root frame range. It evaluates output paths for the requested project views, respects the Write frame limits, and reports missing output names and disconnected inputs. With `continueOnError=True`, execution continues after a frame error and raises the last error. A successful call returns `None` and preserves the timeline frame. The simulation creates no files and does not render upstream pixels.
 

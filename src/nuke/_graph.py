@@ -269,6 +269,37 @@ class PanelNode(Node):
 
 class _Write(Node):
     _writer_format = " "
+    _quality_controls = ("mov64_bitrate", "mov64_bitrate_tolerance", "mov64_quality_min", "mov64_quality_max")
+
+    def _mov_codec_controls(self) -> None:
+        codec = self["mov64_codec"].value()
+        for key, active in (("mov_prores_codec_profile", codec == "appr"),
+                            ("mov_h264_codec_profile", codec == "h264")):
+            self[key].setVisible(active)
+            self[key].setEnabled(active)
+        interframe = codec in ("h264", "mp4v", "mp1v")
+        quality_visible = interframe or codec in ("mjpa", "mjpb", "jpeg")
+        for key in ("mov64_quality", *self._quality_controls):
+            self[key].setVisible(quality_visible)
+        self["mov64_b_frames"].setVisible(interframe)
+        self["mov64_gop_size"].setVisible(interframe or codec == "rle ")
+        self["dataRange"].setEnabled(codec in ("AVdn", "AVdh"))
+
+    def _mov_color_control(self, key: str) -> None:
+        custom = self.knob(key.replace("mov64_", "mov64_custom_", 1))
+        if custom is not None:
+            active = self[key].value() == "Custom"
+            custom.setVisible(active)
+            custom.setEnabled(active)
+
+    def _apply_h264_quality(self, quality: str) -> None:
+        # Nuke reports only the edited knob to knobChanged. Update the derived
+        # values together before dispatching that callback.
+        menu = self["mov64_quality"]
+        menu._value = menu.values().index(quality)
+        for key, value in zip(self._quality_controls, profile.h264_quality_presets.get(quality, ())):
+            self[key]._value = float(value)
+
 
     def _knob_changed(self, knob: knobs.Knob) -> None:
         super()._knob_changed(knob)
@@ -277,6 +308,26 @@ class _Write(Node):
                 self._knobs.pop(key)._owner = None
             self._writer_format = knob.value()
             self._add_knobs(profile.write_formats.get(self._writer_format, {}))
+            if self._writer_format == "mov":
+                self["mov64_fps"]._value = root().fps()
+                self["mov64_format"].setVisible(False)
+                self._mov_codec_controls()
+                for key in ("mov64_color_primaries", "mov64_transfer_function"):
+                    self._mov_color_control(key)
+        elif self._writer_format == "mov":
+            key = knob.name()
+            if key == "mov64_codec":
+                self._mov_codec_controls()
+                if knob.value() == "h264":
+                    self._apply_h264_quality("High")
+            elif key in ("mov64_color_primaries", "mov64_transfer_function"):
+                self._mov_color_control(key)
+            elif self["mov64_codec"].value() == "h264":
+                if key == "mov64_quality":
+                    self._apply_h264_quality(knob.value())
+                elif key in self._quality_controls:
+                    self._apply_h264_quality("Custom")
+
 
 
 class Group(Node):
