@@ -429,3 +429,5 @@ The same comparison tests ran on Windows in Foundry Nuke **15.1v10, 16.0v7, 17.0
 Public API names and method behavior were checked against the Foundry reference. [Python API index](https://learn.foundry.com/nuke/developers/70/pythonreference/identifier-index.html) · [Node methods](https://learn.foundry.com/nuke/developers/70/pythonreference/nuke.Node-class.html)
 
 This release focuses on debugging script logic in memory. Rendering, pixel sampling, `.nk` file I/O, knob animation, and the DAG user interface are outside its scope.
+
+`nuke.Tab_Knob` supports named tabs and groups on nodes and PythonPanel. In GUI panels, `TABBEGINGROUP` and `TABBEGINCLOSEDGROUP` start collapsible sections, and `TABENDGROUP` ends the current section.

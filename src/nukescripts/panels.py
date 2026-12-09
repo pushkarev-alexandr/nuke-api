@@ -57,9 +57,11 @@ class PythonPanel:
                 self._buttons.removeWidget(row)
                 row.deleteLater()
             else:
-                self._form.removeRow(row)
+                row.parentWidget().layout().removeRow(row)
         self._node.removeKnob(knob)
         del self._defaults[knob.name()]
+        if isinstance(knob, nuke.Tab_Knob) and self._dialog is not None:
+            self._rebuild_content()
 
     def knobs(self):
         return self._node.knobs()
@@ -113,6 +115,9 @@ class PythonPanel:
 
     def _add_editor(self, knob: nuke.Knob):
         w = _widgets()
+        if isinstance(knob, nuke.Tab_Knob):
+            self._add_section(knob)
+            return
         label = w.QLabel(self._dialog)
         if isinstance(knob, nuke.Script_Knob):
             field = control = w.QPushButton()
@@ -158,7 +163,71 @@ class PythonPanel:
         self._editors[knob.name()] = field, control, label, update
         self._refresh(knob)
 
+    def _reset_forms(self):
+        self._form = self._base_form
+        self._groups = []
+        self._tabs = None
+        self._sections = {}
+
+    def _add_section(self, knob):
+        w = _widgets()
+        mode = knob._tab_mode
+        if mode == nuke.TABENDGROUP:
+            if self._groups:
+                self._form = self._groups.pop()
+            return
+        page = w.QWidget()
+        form = w.QFormLayout(page)
+        if mode in (nuke.TABBEGINGROUP, nuke.TABBEGINCLOSEDGROUP):
+            button = w.QToolButton()
+            button.setCheckable(True)
+            button.toggled.connect(knob.setValue)
+            self._form.addRow(button)
+            self._form.addRow(page)
+            self._groups.append(self._form)
+            self._sections[knob.name()] = page, button
+        else:
+            self._groups.clear()
+            if self._tabs is None:
+                self._tabs = w.QTabWidget()
+                self._base_form.addRow(self._tabs)
+            self._tabs.addTab(page, knob.label() or knob.name())
+            self._sections[knob.name()] = page, self._tabs
+        self._form = form
+        self._refresh(knob)
+
+    def _rebuild_content(self):
+        while self._base_form.rowCount():
+            self._base_form.removeRow(0)
+        self._reset_forms()
+        for name, knob in self.knobs().items():
+            if name in ("name", "knobChanged") or knob in (self.okButton, self.cancelButton):
+                continue
+            self._editors.pop(name, None)
+            self._add_editor(knob)
+
     def _refresh(self, knob):
+        if isinstance(knob, nuke.Tab_Knob):
+            section = getattr(self, "_sections", {}).get(knob.name())
+            if section is None:
+                return
+            page, header = section
+            title = knob.label() or knob.name()
+            if isinstance(header, _widgets().QTabWidget):
+                index = header.indexOf(page)
+                header.setTabText(index, title)
+                header.setTabVisible(index, knob.visible())
+                header.setTabEnabled(index, knob.enabled())
+                header.setTabToolTip(index, knob.tooltip())
+            else:
+                header.setText(title)
+                header.setChecked(knob.value())
+                header.setVisible(knob.visible())
+                header.setEnabled(knob.enabled())
+                header.setToolTip(knob.tooltip())
+                page.setEnabled(knob.enabled())
+                page.setVisible(knob.visible() and knob.value())
+            return
         editor = self._editors.get(knob.name())
         if editor is None:
             return
@@ -187,7 +256,8 @@ class PythonPanel:
         dialog.setToolTip(self._tooltip)
         layout = w.QVBoxLayout(dialog)
         content = w.QWidget()
-        self._form = w.QFormLayout(content)
+        self._base_form = w.QFormLayout(content)
+        self._reset_forms()
         if self._scrollable:
             scroll = w.QScrollArea()
             scroll.setWidgetResizable(True)
@@ -235,6 +305,7 @@ class PythonPanel:
             self._dialog.deleteLater()
             self._dialog = None
             self._editors.clear()
+            self._sections.clear()
         self._valid = False
 
     def showModal(self, defaultKnobText=""):

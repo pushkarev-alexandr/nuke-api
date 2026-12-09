@@ -11,6 +11,11 @@ if TYPE_CHECKING:
     from ._graph import Node
 
 
+TABKNOB = 0
+TABBEGINGROUP = 1
+TABBEGINCLOSEDGROUP = 2
+TABENDGROUP = -1
+
 DISABLED = 128
 NO_ANIMATION = 256
 INVISIBLE = 1024
@@ -122,6 +127,36 @@ class Knob:
 
     def fromScript(self, text: str) -> Any:
         return self.setValue(text)
+
+
+class Tab_Knob(Knob):
+    def __init__(self, name: str, label: str = "", flag: int = TABKNOB):
+        super().__init__(name, label)
+        self._tab_mode = operator.index(flag)
+        self._value = self._tab_mode != TABBEGINCLOSEDGROUP
+
+    def value(self) -> bool:
+        return self._value
+
+    def getValue(self) -> float:
+        return 0.0
+
+    def setValue(self, value: bool) -> None:
+        if not isinstance(value, bool):
+            raise TypeError("expected a bool")
+        self._assign(value)
+
+    def notDefault(self) -> bool:
+        return self._tab_mode in (TABBEGINGROUP, TABBEGINCLOSEDGROUP) and (
+            self.value() != (self._tab_mode == TABBEGINGROUP)
+        )
+
+    def toScript(self) -> str:
+        return "1" if self.value() else "0"
+
+    def fromScript(self, text: str) -> bool:
+        self.setValue(bool(int(text)))
+        return True
 
 
 class Obsolete_Knob(Knob):

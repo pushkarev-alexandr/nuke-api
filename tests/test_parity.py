@@ -75,6 +75,19 @@ class ReferenceBehavior(unittest.TestCase):
         self.assertFalse(b["size"].notDefault())
         self.assertTrue(b["selected"].notDefault())
 
+    def test_tab_knob(self):
+        node = nuke.nodes.Blur()
+        for mode in (nuke.TABKNOB, nuke.TABBEGINGROUP, nuke.TABBEGINCLOSEDGROUP, nuke.TABENDGROUP):
+            knob = nuke.Tab_Knob("section" + str(abs(mode)) + str(mode < 0), "Section", mode)
+            node.addKnob(knob)
+            initial = mode != nuke.TABBEGINCLOSEDGROUP
+            self.assertEqual(knob.value(), initial)
+            self.assertEqual(knob.getValue(), 0.0)
+            knob.setValue(not initial)
+            self.assertEqual(knob.notDefault(), mode in (1, 2))
+            self.assertTrue(knob.fromScript(str(int(initial))))
+            self.assertEqual(knob.toScript(), str(int(initial)))
+
     def test_remove_user_knob(self):
         read, other = nuke.nodes.Read(), nuke.nodes.Blur()
         knob = nuke.String_Knob("proxy_state", "Proxy state")
