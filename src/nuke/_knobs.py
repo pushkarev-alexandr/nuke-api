@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import math
 import operator
+from ._animation import AnimationCurve
 from ctypes import c_float
 import re
 from pathlib import PurePath
@@ -349,7 +351,149 @@ class _FrameKnob(Array_Knob):
 
 
 class Double_Knob(Array_Knob):
-    pass
+    def __init__(self, name: str, label: str | None = None):
+        super().__init__(name, label)
+        self._range = (0.0, 1.0)
+        self._curve: AnimationCurve | None = None
+
+    def setRange(self, low, high):
+        self._range = float(low), float(high)
+        self._appearance_changed()
+
+    def minimum(self):
+        return self._range[0]
+
+    def maximum(self):
+        return self._range[1]
+
+    min = minimum
+    max = maximum
+    width = height = dimensions = Array_Knob.arraySize
+
+    def singleValue(self):
+        return False
+
+    def defaultValue(self):
+        return 0.0 if self._default_state is _UNSET else self._default_state
+
+    def setDefaultValue(self, values):
+        if not isinstance(values, Sequence) or isinstance(values, (str, bytes)):
+            raise TypeError("expecting a sequence")
+        if values:
+            self._default_state = float(values[0])
+            self._assign(self._default_state)
+
+    def value(self, index=0, view=None, time=None):
+        if self._curve is None:
+            return self._value
+        from ._graph import frame
+        return self._curve.evaluate(frame() if time is None else time)
+
+    getValue = value
+
+    def valueAt(self, time, index=0, view=None):
+        return self.value(index, view, time)
+
+    getValueAt = valueAt
+
+    def setValue(self, value, index=0, time=None, view=None):
+        if index not in (0, -1):
+            return False
+        if self._curve is None:
+            return self._assign(float(value))
+        from ._graph import frame
+        return self.setValueAt(value, frame() if time is None else time, index, view)
+
+    def _changed(self):
+        if self._owner is not None:
+            self._owner._knob_changed(self)
+            self._owner._notify_changed(self)
+
+    def setValueAt(self, value, time, index=0, view=None):
+        if index not in (0, -1):
+            return False
+        if self._curve is None:
+            return self.setValue(value, index)
+        time, value = float(time), float(value)
+        if self._curve._points.get(time) == value:
+            return False
+        self._curve._points[time] = value
+        self._changed()
+        return True
+
+    def setAnimated(self, index=-1, view=None):
+        if self._curve is not None or index not in (-1, 0):
+            return False
+        self._curve = AnimationCurve(self)
+        self._changed()
+        return True
+
+    def isAnimated(self, index=-1, view=None):
+        return self._curve is not None
+
+    def clearAnimated(self, index=-1, view=None):
+        if self._curve is None or index not in (-1, 0):
+            return False
+        self._value = self.value()
+        self._curve = None
+        self._changed()
+        return True
+
+    def animation(self, channel, view=None):
+        return self._curve if channel == 0 else None
+
+    def animations(self, view=None):
+        return [self._curve] if self._curve is not None else []
+
+    def isKeyAt(self, time, index=-1, view=None):
+        return self._curve is not None and float(time) in self._curve._points
+
+    def getKeyList(self):
+        if self._curve is None:
+            return []
+        return sorted({int(math.copysign(math.floor(abs(t) + 0.5), t)) for t in self._curve._points})
+
+    def removeKeyAt(self, time, index=-1, view=None):
+        if self._curve is None:
+            return False
+        if self._curve._points.pop(float(time), None) is not None:
+            self._changed()
+        return True
+
+    def setExpression(self, expression, channel=-1, view=None):
+        if channel not in (-1, 0):
+            return False
+        if not isinstance(expression, str):
+            raise TypeError("expected an expression string")
+        if self._curve is None:
+            self._curve = AnimationCurve(self)
+        self._curve._expression = expression or "curve"
+        self._changed()
+        return True
+
+    def hasExpression(self, index=-1, view=None):
+        return self._curve is not None and self._curve.expression() != "curve"
+
+    def notDefault(self):
+        return self._curve is not None or self._value != self.defaultValue()
+
+    def toScript(self):
+        return super().toScript() if self._curve is None else self._curve.toScript()
+
+    def fromScript(self, text):
+        if text.startswith("{") and text.endswith("}"):
+            curve = AnimationCurve(self)
+            curve._load(text)
+            self._curve = curve
+            self._changed()
+            return True
+        value = float(text)
+        if self._curve is None:
+            return self.setValue(value)
+        self._curve = None
+        self._value = value
+        self._changed()
+        return True
 
 
 class Int_Knob(Array_Knob):

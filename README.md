@@ -431,3 +431,10 @@ Public API names and method behavior were checked against the Foundry reference.
 This release focuses on debugging script logic in memory. Rendering, pixel sampling, `.nk` file I/O, knob animation, and the DAG user interface are outside its scope.
 
 `nuke.Tab_Knob` supports named tabs and groups on nodes and PythonPanel. In GUI panels, `TABBEGINGROUP` and `TABBEGINCLOSEDGROUP` start collapsible sections, and `TABENDGROUP` ends the current section.
+
+`Double_Knob` supports scalar defaults, component 0, slider ranges, smooth keyframes
+with constant extrapolation, and animation curves. Call `setAnimated()` before
+`setValueAt(value, time)` to record keys. Expressions support numeric arithmetic,
+Tcl math functions, `frame`, `curve`, and scalar knob references such as
+`Blur1.mix`. Views share one curve. The PythonPanel slider follows `setRange()`;
+the adjacent numeric field accepts values beyond that range.

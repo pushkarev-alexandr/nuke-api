@@ -126,6 +126,37 @@ class PythonPanel:
         elif isinstance(knob, nuke.Text_Knob):
             field = control = w.QLabel()
             update = lambda: control.setText(knob.value())
+        elif isinstance(knob, nuke.Double_Knob):
+            from PySide6.QtCore import Qt
+            field = w.QWidget()
+            row = w.QHBoxLayout(field)
+            row.setContentsMargins(0, 0, 0, 0)
+            control = w.QLineEdit()
+            slider = w.QSlider(Qt.Orientation.Horizontal)
+            slider.setRange(0, 1000)
+            row.addWidget(control)
+            row.addWidget(slider)
+            def commit_number():
+                try:
+                    knob.setValue(float(control.text()))
+                except ValueError:
+                    self._refresh(knob)
+            control.editingFinished.connect(commit_number)
+            def slide(position):
+                knob.setValue(knob.minimum() + (knob.maximum() - knob.minimum()) * position / 1000)
+            slider.valueChanged.connect(slide)
+            def update():
+                import math
+                value = knob.value()
+                control.setText(format(value, ".10g"))
+                span = knob.maximum() - knob.minimum()
+                fraction = (value - knob.minimum()) / span if span else 0
+                slider.setEnabled(bool(span) and math.isfinite(fraction))
+                blocked = slider.blockSignals(True)
+                try:
+                    slider.setValue(round(1000 * max(0, min(1, fraction))))
+                finally:
+                    slider.blockSignals(blocked)
         elif isinstance(knob, nuke.Boolean_Knob):
             field = control = w.QCheckBox()
             control.toggled.connect(knob.setValue)

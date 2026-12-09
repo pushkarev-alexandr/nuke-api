@@ -50,6 +50,7 @@ from ._exceptions import CancelledError as CancelledError, ColorspaceLookupError
 from ._gui import ask as ask, askWithCancel as askWithCancel, getInput as getInput, message as message
 TO_SCRIPT, TO_VALUE, WRITE_USER_KNOB_DEFS, WRITE_ALL, WRITE_NON_DEFAULT_ONLY = 1, 2, 4, 8, 16
 
+from ._animation import AnimationCurve as AnimationCurve, AnimationKey as AnimationKey
 from ._knobs import (
     DISABLED as DISABLED, NO_ANIMATION as NO_ANIMATION, INVISIBLE as INVISIBLE,
     Tab_Knob as Tab_Knob, TABKNOB as TABKNOB, TABBEGINGROUP as TABBEGINGROUP,
