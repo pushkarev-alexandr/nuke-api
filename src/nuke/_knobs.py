@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+from bisect import bisect_right
+from collections.abc import Sequence
+from ctypes import c_float
+import logging
 import math
 import operator
-from ._animation import AnimationCurve
-from ctypes import c_float
 import re
 from pathlib import PurePath
-from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
+
+from ._animation import AnimationCurve
+from ._runtime import legacy_array_api, major
 
 if TYPE_CHECKING:
     from ._graph import Node
@@ -32,17 +36,23 @@ _UNSET = object()
 
 
 class Knob:
+    _class_id = 0
+    _components = ""
+
     def __init__(self, name: str, label: str | None = None):
         self._name = name
         self._label = name if label is None else label
         self._value: Any = None
         self._owner: Node | None = None
         self._previous_owner: Node | None = None
-        self._default_state = _UNSET
+        self._default_state: Any = _UNSET
         self._flags = 0
         self._tooltip = ""
+        self._widget_updates = []
 
     def _appearance_changed(self) -> None:
+        for update in self._widget_updates:
+            update()
         refresh = getattr(self._owner, "_refresh_editor", None)
         if refresh is not None:
             refresh(self)
@@ -84,6 +94,126 @@ class Knob:
     def name(self) -> str:
         return self._name
 
+    def setName(self, s: str) -> None:
+        if not isinstance(s, str):
+            raise TypeError("expected a string")
+        if s == self._name:
+            return
+        if self._owner is not None:
+            self._owner._rename_knob(self, s)
+        self._name = s
+        self._appearance_changed()
+
+    def fullyQualifiedName(self, channel: int = -1) -> str:
+        owner = self._owner
+        path = "parent" if owner is None else ("knob" if owner.Class() == "Root" else owner.fullName())
+        name = f"{path}.{self.name()}"
+        if 0 <= channel < len(self._components) and isinstance(self, Array_Knob) and not self.singleValue():
+            return name + "." + self._components[channel]
+        return name
+
+    def ClassID(self) -> int:
+        return self._class_id
+
+    def getAuthorModes(self) -> list:
+        return []
+
+    def getAuthorMode(self) -> int:
+        raise RuntimeError("authoring not supported")
+
+    def setAuthorMode(self, authorMode: int) -> None:
+        raise RuntimeError("authoring not supported")
+
+    def makeWidget(self):
+        from nukescripts.panels import _make_widget
+        return _make_widget(self)
+
+    def debug(self, message: str) -> None:
+        logging.getLogger("nuke").debug("%s: %s", self.fullyQualifiedName(), message)
+
+    def warning(self, message: str) -> None:
+        logging.getLogger("nuke").warning("%s: %s", self.fullyQualifiedName(), message)
+
+    def error(self, message: str) -> None:
+        logging.getLogger("nuke").error("%s: %s", self.fullyQualifiedName(), message)
+
+    def critical(self, message: str) -> None:
+        logging.getLogger("nuke").critical("%s: %s", self.fullyQualifiedName(), message)
+
+    if major >= 16:
+        def toScriptPrefix(self) -> str:
+            return ""
+
+    if major >= 17:
+        def resetToDefault(self) -> None:
+            self._reset_default()
+
+    def _reset_default(self) -> None:
+        if self._default_state is not _UNSET:
+            self._assign(self._default_state)
+
+    # Non-numeric knobs expose the animation API but cannot create curves.
+    def setAnimated(self, index=-1, view=None) -> bool:
+        return False
+
+    def isAnimated(self, index=-1, view=None) -> bool:
+        return False
+
+    def clearAnimated(self, index=-1, view=None) -> bool:
+        return False
+
+    def hasExpression(self, index=-1, view=None) -> bool:
+        return False
+
+    def setExpression(self, expression, channel=-1, view=None) -> bool:
+        return False
+
+    def getValueAt(self, time, index=0, view=None) -> Any:
+        try:
+            return float(self.getValue())
+        except (ValueError, TypeError):
+            return 0.0
+
+    def setValueAt(self, value, time, index=0, view=None) -> bool:
+        if isinstance(value, str):
+            raise TypeError("expected a number")
+        return False
+
+    def getKeyList(self) -> list[int]:
+        return []
+
+    def getNumKeys(self, index=0) -> int:
+        return 0
+
+    def getKeyIndex(self, time, index=0) -> int:
+        return 0
+
+    def getKeyTime(self, key, index=0) -> float:
+        return 0.0
+
+    def isKey(self, index=-1, view=None) -> bool:
+        from ._graph import frame
+        return self.isKeyAt(frame(), index, view)
+
+    def isKeyAt(self, time, index=-1, view=None) -> bool:
+        return False
+
+    def removeKey(self, index=-1, view=None) -> bool:
+        from ._graph import frame
+        return self.removeKeyAt(frame(), index, view)
+
+    def removeKeyAt(self, time, index=-1, view=None) -> bool:
+        return False
+
+    def getDerivative(self, time, index=0) -> float:
+        return self.getNthDerivative(1, time, index)
+
+    def getNthDerivative(self, n, time, index=0) -> float:
+        return 0.0
+
+    def getIntegral(self, t1, t2, index=0) -> float:
+        return 0.0
+
     def label(self) -> str:
         return self._label
 
@@ -116,10 +246,15 @@ class Knob:
         if self._default_state is _UNSET:
             self._remember_default()
         self._value = value
+        self._changed()
+        return True
+
+    def _changed(self) -> None:
+        for update in self._widget_updates:
+            update()
         if self._owner is not None:
             self._owner._knob_changed(self)
             self._owner._notify_changed(self)
-        return True
 
     def setValue(self, value: Any) -> Any:
         return self._assign(value)
@@ -132,6 +267,8 @@ class Knob:
 
 
 class Tab_Knob(Knob):
+    _class_id = 20
+
     def __init__(self, name: str, label: str = "", flag: int = TABKNOB):
         super().__init__(name, label)
         self._tab_mode = operator.index(flag)
@@ -182,10 +319,16 @@ class Obsolete_Knob(Knob):
 
 class List_Knob(Knob):
     """A list control exposes its rows through the script representation."""
+    _class_id = 51
+
     _text = ""
 
     def _state(self):
         return self._text
+
+    def _reset_default(self):
+        if self._default_state is not _UNSET:
+            self.fromScript(self._default_state)
 
     def toScript(self) -> str:
         return self._text
@@ -198,6 +341,8 @@ class List_Knob(Knob):
 
 
 class String_Knob(Knob):
+    _class_id = 1
+
     def __init__(self, name: str, label: str | None = None):
         super().__init__(name, label)
         self._value = ""
@@ -215,12 +360,16 @@ class String_Knob(Knob):
 
 
 class Text_Knob(String_Knob):
+    _class_id = 26
+
     def __init__(self, name: str, label: str = "", value: str = ""):
         super().__init__(name, label)
         self.setValue(value)
 
 
 class Script_Knob(String_Knob):
+    _class_id = 32
+
     def __init__(self, name: str, label: str = "", command: str = ""):
         super().__init__(name, label)
         self.setValue(command)
@@ -243,6 +392,8 @@ class Script_Knob(String_Knob):
 
 
 class PyScript_Knob(Script_Knob):
+    _class_id = 22
+
     def _run(self):
         import __main__
         import nuke
@@ -268,7 +419,8 @@ class EvalString_Knob(String_Knob):
 
 
 class Multiline_Eval_String_Knob(EvalString_Knob):
-    pass
+    _class_id = 43
+
 
 
 def _printf_token(match: re.Match[str]) -> str:
@@ -277,6 +429,8 @@ def _printf_token(match: re.Match[str]) -> str:
 
 
 class File_Knob(EvalString_Knob):
+    _class_id = 2
+
     _context_frame = 0
 
     def value(self) -> str:
@@ -318,269 +472,505 @@ class File_Knob(EvalString_Knob):
                 self._owner[key].setValue(int(suffix[2]))
 
 
+class _ArrayState:
+    """One view's stored values and curves, indexed by component."""
+    def __init__(self, value):
+        self._value = value
+        self._curves: dict[int, AnimationCurve] = {}
+
+
 class Array_Knob(Knob):
+    _class_id = 8
+    _initial_range = (0.0, 1.0)
+    _can_link = False
+    _empty_animation = False
+
     def __init__(self, name: str, label: str | None = None):
         super().__init__(name, label)
-        self._value = 0.0
+        self._value = 0.0 if self.arraySize() == 1 or self._can_link else [0.0] * self.arraySize()
+        self._range = self._initial_range
+        self._curves: dict[int, AnimationCurve] = {}
+        self._views: dict[str, _ArrayState] = {}
+        self._remember_default()
 
     def arraySize(self) -> int:
         return 1
 
-    def setValue(self, value: Any) -> Any:
-        return self._assign(float(value))
+    def width(self) -> int:
+        return self.arraySize()
 
-    def getValue(self) -> Any:
-        return float(self._value)
+    def height(self) -> int:
+        return 1
 
-    def toScript(self) -> str:
-        return format(self._value, ".10g")
+    def dimensions(self) -> int:
+        return 1
 
-    def fromScript(self, text: str) -> Any:
-        return self.setValue(float(text))
+    def resize(self, w: int, h: int) -> bool:
+        # All supported numeric types have a fixed number of channels.
+        operator.index(w)
+        operator.index(h)
+        return False
 
-
-class _FrameKnob(Array_Knob):
-    def Class(self) -> str:
-        return "Array_Knob"
-
-    def setValue(self, value: float) -> bool:
-        # Nuke converts through single precision to a signed 32-bit frame.
-        number = c_float(value).value
-        frame = int(number) if -(2**31) <= number < 2**31 else -(2**31)
-        return self._assign(float(frame))
-
-
-class Double_Knob(Array_Knob):
-    def __init__(self, name: str, label: str | None = None):
-        super().__init__(name, label)
-        self._range = (0.0, 1.0)
-        self._curve: AnimationCurve | None = None
-
-    def setRange(self, low, high):
+    def setRange(self, low: float, high: float) -> None:
         self._range = float(low), float(high)
         self._appearance_changed()
 
-    def minimum(self):
+    def minimum(self) -> float:
         return self._range[0]
 
-    def maximum(self):
+    def maximum(self) -> float:
         return self._range[1]
 
     min = minimum
     max = maximum
-    width = height = dimensions = Array_Knob.arraySize
 
-    def singleValue(self):
-        return False
+    def frame(self) -> float:
+        from ._graph import frame
+        if self._owner is None:
+            return 0.0
+        if not legacy_array_api or self._owner.Class() == "Root":
+            return float(frame())
+        return float(self._owner._context_frame)
 
-    def defaultValue(self):
-        return 0.0 if self._default_state is _UNSET else self._default_state
+    def _view(self, view):
+        return self._views.get(view, self)
 
-    def setDefaultValue(self, values):
+    def splitView(self, view: str) -> None:
+        from ._graph import views
+        if view not in views()[1:] or view in self._views:
+            return
+        state = _ArrayState(self._value)
+        state._curves = {i: curve._copy(self, i, view) for i, curve in self._curves.items()}
+        self._views[view] = state
+        self._changed()
+
+    def unsplitView(self, view: str) -> None:
+        if self._views.pop(view, None) is not None:
+            self._changed()
+
+    def _channels(self, index, view=None):
+        count = self.arraySize() if isinstance(self._view(view)._value, list) else 1
+        if index is None or index == -1:
+            return range(count)
+        return (index,) if 0 <= index < count else ()
+
+    def singleValue(self, view=None) -> bool:
+        return self.arraySize() > 1 and not isinstance(self._view(view)._value, list)
+
+    def setSingleValue(self, single: bool, view=None) -> bool:
+        if bool(single) == self.singleValue(view):
+            return False
+        state = self._view(view)
+        values = self._values(view)
+        if single and self._can_link:
+            state._value = values[0]
+            state._curves = {i: c for i, c in state._curves.items() if i == 0}
+        elif self.arraySize() > 1:
+            state._value = [values[0]] * self.arraySize()
+            curve = state._curves.get(0)
+            state._curves = {i: curve._copy(self, i, view) for i in range(self.arraySize())} if curve else {}
+        self._changed()
+        return True
+
+    def _values(self, view=None) -> list[float]:
+        raw = self._view(view)._value
+        return list(map(float, raw)) if isinstance(raw, list) else [float(raw)] * self.arraySize()
+
+    def array(self) -> list[float]:
+        return self._values()
+
+    vect = array
+
+    def defaultValue(self) -> float:
+        default = self._default_state
+        return float(default[0] if isinstance(default, list) else default)
+
+    def setDefaultValue(self, values: Sequence[float]) -> None:
         if not isinstance(values, Sequence) or isinstance(values, (str, bytes)):
             raise TypeError("expecting a sequence")
-        if values:
-            self._default_state = float(values[0])
-            self._assign(self._default_state)
+        if not values:
+            return
+        if self.arraySize() == 1 or (len(values) == 1 and self._can_link):
+            default = float(values[0])
+        else:
+            if len(values) != self.arraySize():
+                raise ValueError(f"expected {self.arraySize()} components")
+            default = list(map(float, values))
+        self._default_state = default
+        if self.arraySize() == 1:
+            self.setRange(min(self.min(), self.defaultValue()), max(self.max(), self.defaultValue()))
+        if not self._curves and not self._views:
+            self._reset_default()
 
-    def value(self, index=0, view=None, time=None):
-        if self._curve is None:
-            return self._value
-        from ._graph import frame
-        return self._curve.evaluate(frame() if time is None else time)
+    def _reset_default(self):
+        changed = self.notDefault()
+        self._empty_animation = False
+        self._curves.clear()
+        self._views.clear()
+        self._value = self._default_state
+        if changed:
+            self._changed()
 
-    getValue = value
+    def notDefault(self) -> bool:
+        return self._empty_animation or bool(self._curves or self._views) or super().notDefault()
 
-    def valueAt(self, time, index=0, view=None):
-        return self.value(index, view, time)
+    def getValue(self, index=None, view=None, time=None) -> Any:
+        state = self._view(view)
+        values = self._values(view)
+
+        def sample(i):
+            curve = state._curves.get(i)
+            return values[i] if curve is None else curve.evaluate(self.frame() if time is None else time)
+
+        if not isinstance(state._value, list):
+            return sample(0)
+        if index is None or index == -1:
+            return [sample(i) for i in range(len(values))]
+        return sample(index if index in range(self.arraySize()) else 0)
+
+    value = getValue
+
+    def valueAt(self, time, index=None, view=None) -> Any:
+        return Array_Knob.getValue(self, index, view, time)
 
     getValueAt = valueAt
 
-    def setValue(self, value, index=0, time=None, view=None):
-        if index not in (0, -1):
-            return False
-        if self._curve is None:
-            return self._assign(float(value))
-        from ._graph import frame
-        return self.setValueAt(value, frame() if time is None else time, index, view)
-
-    def _changed(self):
+    def setValue(self, value, index=None, time=None, view=None) -> bool:
         if self._owner is not None:
-            self._owner._knob_changed(self)
-            self._owner._notify_changed(self)
-
-    def setValueAt(self, value, time, index=0, view=None):
-        if index not in (0, -1):
+            self._owner._require_attached()
+        state = self._view(view)
+        values = self._values(view)
+        linked = self.singleValue(view)
+        if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
+            if len(value) != self.arraySize():
+                raise ValueError(f"expected {self.arraySize()} components")
+            values = list(map(float, value))
+            linked = False
+            channels = range(self.arraySize())
+        elif index is None or index == -1:
+            values = [float(value)] * self.arraySize()
+            linked = self._can_link
+            channels = range(1 if linked else self.arraySize())
+        elif index in range(self.arraySize()):
+            values[index] = float(value)
+            linked = linked and index == 0
+            channels = (index,)
+        else:
             return False
-        if self._curve is None:
-            return self.setValue(value, index)
-        time, value = float(time), float(value)
-        if self._curve._points.get(time) == value:
-            return False
-        self._curve._points[time] = value
-        self._changed()
-        return True
 
-    def setAnimated(self, index=-1, view=None):
-        if self._curve is not None or index not in (-1, 0):
-            return False
-        self._curve = AnimationCurve(self)
-        self._changed()
-        return True
-
-    def isAnimated(self, index=-1, view=None):
-        return self._curve is not None
-
-    def clearAnimated(self, index=-1, view=None):
-        if self._curve is None or index not in (-1, 0):
-            return False
-        self._value = self.value()
-        self._curve = None
-        self._changed()
-        return True
-
-    def animation(self, channel, view=None):
-        return self._curve if channel == 0 else None
-
-    def animations(self, view=None):
-        return [self._curve] if self._curve is not None else []
-
-    def isKeyAt(self, time, index=-1, view=None):
-        return self._curve is not None and float(time) in self._curve._points
-
-    def getKeyList(self):
-        if self._curve is None:
-            return []
-        return sorted({int(math.copysign(math.floor(abs(t) + 0.5), t)) for t in self._curve._points})
-
-    def removeKeyAt(self, time, index=-1, view=None):
-        if self._curve is None:
-            return False
-        if self._curve._points.pop(float(time), None) is not None:
+        if linked:
+            state._curves = {i: c for i, c in state._curves.items() if i == 0}
+        raw = values[0] if linked or self.arraySize() == 1 else values
+        changed = state._value != raw and not state._curves
+        if state._curves:
+            t = self.frame() if time is None else float(time)
+            for i in channels:
+                curve = state._curves.get(i)
+                if curve is None:
+                    changed |= values[i] != self._values(view)[i]
+                elif curve._points.get(t) != values[i]:
+                    curve._points[t] = values[i]
+                    changed = True
+        state._value = raw
+        if changed:
             self._changed()
+        return changed
+
+    def setValueAt(self, value, time, index=None, view=None) -> bool:
+        return Array_Knob.setValue(self, float(value), index, time, view)
+
+    def setAnimated(self, index=-1, view=None) -> bool:
+        curves = self._view(view)._curves
+        added = False
+        for i in self._channels(index, view):
+            if i not in curves:
+                curves[i] = AnimationCurve(self, i, view)
+                added = True
+        if added:
+            self._empty_animation = False
+            self._changed()
+        return added
+
+    def isAnimated(self, index=-1, view=None) -> bool:
+        if index == -1 and self._empty_animation and view is None:
+            return True
+        return any(i in self._view(view)._curves for i in self._channels(index, view))
+
+    def clearAnimated(self, index=-1, view=None) -> bool:
+        state = self._view(view)
+        channels = [i for i in self._channels(index, view) if i in state._curves]
+        if index == -1 and self._empty_animation and view is None:
+            self._empty_animation = False
+            if not channels:
+                self._changed()
+                return True
+        if not channels:
+            return False
+        values = self._values(view)
+        for i in channels:
+            values[i] = state._curves[i].evaluate(self.frame())
+        for i in channels:
+            del state._curves[i]
+        state._value = values if isinstance(state._value, list) else values[0]
+        self._changed()
         return True
 
-    def setExpression(self, expression, channel=-1, view=None):
-        if channel not in (-1, 0):
-            return False
+    def animation(self, channel, view=None) -> AnimationCurve | None:
+        return self._view(view)._curves.get(channel)
+
+    def animations(self, view=None) -> list[AnimationCurve]:
+        curves = self._view(view)._curves
+        return [curves[i] for i in sorted(curves)]
+
+    def deleteAnimation(self, curve: AnimationCurve) -> None:
+        if curve.knob() is not self or self.animation(curve.knobIndex(), curve._view) is not curve:
+            raise ValueError("not found.")
+        self.clearAnimated(curve.knobIndex(), curve._view)
+
+    def copyAnimation(self, channel: int, curve: AnimationCurve, view=None) -> None:
+        if channel not in self._channels(-1, view):
+            raise ValueError("invalid channel")
+        self._view(view)._curves[channel] = curve._copy(self, channel, view)
+        self._empty_animation = False
+        self._changed()
+
+    def copyAnimations(self, curves: Sequence[AnimationCurve], view=None) -> None:
+        for i, curve in zip(self._channels(-1, view), curves):
+            self.copyAnimation(i, curve, view)
+
+    def setKeyAt(self, time, index=-1, view=None) -> None:
+        state = self._view(view)
+        self._empty_animation = False
+        for i in self._channels(index, view):
+            value = self.valueAt(time, i, view)
+            if i not in state._curves:
+                state._curves[i] = AnimationCurve(self, i, view)
+            state._curves[i]._points[float(time)] = value
+        self._changed()
+
+    def isKeyAt(self, time, index=-1, view=None) -> bool:
+        curves = self._view(view)._curves
+        return any(i in curves and float(time) in curves[i]._points for i in self._channels(index, view))
+
+    def isKey(self, index=-1, view=None) -> bool:
+        return self.isKeyAt(self.frame(), index, view)
+
+    def removeKey(self, index=-1, view=None) -> bool:
+        return self.removeKeyAt(self.frame(), index, view)
+
+    def getKeyList(self) -> list[int]:
+        return sorted({int(math.copysign(math.floor(abs(t) + 0.5), t))
+                       for curve in self._curves.values() for t in curve._points})
+
+    def getNumKeys(self, index=0) -> int:
+        curve = self.animation(index)
+        return curve.size() if curve else 0
+
+    def getKeyIndex(self, time, index=0) -> int:
+        curve = self.animation(index)
+        return bisect_right(sorted(curve._points), time) - 1 if curve else -1
+
+    def getKeyTime(self, key, index=0) -> float:
+        if key < 0:
+            raise ValueError("expecting a non-negative integer value")
+        curve = self.animation(index)
+        if not curve or not curve.size():
+            return self.frame()
+        return sorted(curve._points)[min(key, curve.size() - 1)]
+
+    def removeKeyAt(self, time, index=-1, view=None) -> bool:
+        state = self._view(view)
+        values = self._values(view)
+        changed = False
+        for i in self._channels(index, view):
+            curve = state._curves.get(i)
+            if curve is None or time not in curve._points:
+                continue
+            value = curve._points.pop(time)
+            if not curve.size() and curve.expression() == "curve":
+                del state._curves[i]
+                values[i] = value
+            changed = True
+        if changed:
+            state._value = values if isinstance(state._value, list) else values[0]
+            self._changed()
+        return changed or (legacy_array_api and self.isAnimated(index, view))
+
+    def getNthDerivative(self, n, time, index=0) -> float:
+        curve = self.animation(index)
+        return curve._derivative(operator.index(n), float(time)) if curve else 0.0
+
+    def getIntegral(self, t1, t2, index=0) -> float:
+        # Through 17.0 the binding integrates the last stored component.
+        if legacy_array_api:
+            return (t2 - t1) * self._values()[index]
+        curve = self.animation(index)
+        return curve._integral(float(t1), float(t2)) if curve else (t2 - t1) * self.valueAt(t1, index)
+
+    def setExpression(self, expression, channel=-1, view=None) -> bool:
         if not isinstance(expression, str):
             raise TypeError("expected an expression string")
-        if self._curve is None:
-            self._curve = AnimationCurve(self)
-        self._curve._expression = expression or "curve"
+        channels = self._channels(channel, view)
+        if not channels:
+            return False
+        self._empty_animation = False
+        curves = self._view(view)._curves
+        for i in channels:
+            if i not in curves:
+                curves[i] = AnimationCurve(self, i, view)
+            curves[i]._expression = expression or "curve"
         self._changed()
         return True
 
-    def hasExpression(self, index=-1, view=None):
-        return self._curve is not None and self._curve.expression() != "curve"
+    def hasExpression(self, index=-1, view=None) -> bool:
+        curves = self._view(view)._curves
+        return any(i in curves and curves[i].expression() != "curve" for i in self._channels(index, view))
 
-    def notDefault(self):
-        return self._curve is not None or self._value != self.defaultValue()
+    def _view_script(self, view=None):
+        state = self._view(view)
+        values = self._values(view)
+        return " ".join(state._curves[i].toScript() if i in state._curves else format(values[i], ".10g")
+                        for i in self._channels(-1, view))
 
-    def toScript(self):
-        return super().toScript() if self._curve is None else self._curve.toScript()
+    def toScript(self) -> str:
+        script = self._view_script()
+        if not self._views:
+            return script
+        parts = ["default", "{" + script + "}"]
+        for view in self._views:
+            parts.extend([view, "{" + self._view_script(view) + "}"])
+        return "(" + " ".join(parts) + ")"
 
-    def fromScript(self, text):
-        if text.startswith("{") and text.endswith("}"):
-            curve = AnimationCurve(self)
-            curve._load(text)
-            self._curve = curve
-            self._changed()
-            return True
-        value = float(text)
-        if self._curve is None:
-            return self.setValue(value)
-        self._curve = None
-        self._value = value
+    def _parse_view(self, text, view):
+        from ._tcl import split_list
+        fields = split_list(text) if "{" in text else text.split()
+        if len(fields) == 1 and self.arraySize() > 1 and not self._can_link:
+            fields = fields * self.arraySize()
+        if len(fields) not in (1, self.arraySize()):
+            raise ValueError(f"expected {self.arraySize()} components")
+        values, curves = [], {}
+        for i, field in enumerate(fields):
+            try:
+                values.append(float(field))
+            except ValueError:
+                if "{" not in text:
+                    raise
+                curve = AnimationCurve(self, i, view)
+                curve._load("{" + field + "}")
+                curves[i] = curve
+                values.append(0.0)
+        state = _ArrayState(values[0] if len(values) == 1 else values)
+        state._curves = curves
+        return state
+
+    def fromScript(self, text: str) -> bool:
+        from ._tcl import split_list
+        views = {}
+        if text.startswith("(") and text.endswith(")"):
+            fields = split_list(text[1:-1])
+            if not fields or len(fields) % 2 or fields[0] != "default":
+                raise ValueError("expected view and value pairs")
+            text = fields[1]
+            for view, data in zip(fields[2::2], fields[3::2]):
+                views[view] = self._parse_view(data, view)
+        state = self._parse_view(text, None)
+        if not (views or self._views or state._curves or self._curves):
+            return self._load_static(state._value)
+        # Loading a static script removes channel curves. Foundry keeps the
+        # knob-wide animation flag until clearAnimated() is called.
+        self._empty_animation = bool(self._curves and not state._curves and not views)
+        self._views = views
+        self._value, self._curves = state._value, state._curves
         self._changed()
         return True
+
+    def _load_static(self, value):
+        return Array_Knob.setValue(self, value)
+
+
+class _FrameKnob(Array_Knob):
+    def _load_static(self, value):
+        return self.setValue(value)
+
+    def Class(self) -> str:
+        return "Array_Knob"
+
+    def setValue(self, value: float, index=None, time=None, view=None) -> bool:
+        # Nuke converts through single precision to a signed 32-bit frame.
+        number = c_float(value).value
+        frame = int(number) if -(2**31) <= number < 2**31 else -(2**31)
+        return super().setValue(frame, index, time, view)
+
+
+class Double_Knob(Array_Knob):
+    _class_id = 7
 
 
 class Int_Knob(Array_Knob):
-    def setValue(self, value: int) -> bool:
-        return self._assign(operator.index(value))
+    _class_id = 3
+
+    # Foundry narrows setValue to one positional argument on these scalar types.
+    def setValue(self, value: int, /) -> bool:  # pyright: ignore[reportIncompatibleMethodOverride]
+        return super().setValue(operator.index(value))
 
     def value(self) -> int:
-        return int(self._value)
-
-    def fromScript(self, text: str) -> bool:
-        return self.setValue(int(text))
+        return int(self.getValue())
 
 
 class Boolean_Knob(Array_Knob):
-    def setValue(self, value: Any) -> bool:
-        return self._assign(bool(value))
+    _class_id = 6
+
+    def setValue(self, value: Any, /) -> bool:  # pyright: ignore[reportIncompatibleMethodOverride]
+        return super().setValue(bool(value))
 
     def value(self) -> bool:
-        return bool(self._value)
+        return bool(self.getValue())
 
     def toScript(self) -> str:
+        if self._curves or self._views:
+            return super().toScript()
         return "true" if self.value() else "false"
 
     def fromScript(self, text: str) -> bool:
+        if text.startswith(("{", "(")):
+            return super().fromScript(text)
         token = text.lower()
         if token not in {"true", "yes", "on", "1", "false", "no", "off", "0"}:
             raise ValueError(f"Invalid boolean {text!r}")
+        self._curves.clear()
+        self._views.clear()
         return self.setValue(token in {"true", "yes", "on", "1"})
 
 
 class Disable_Knob(Boolean_Knob):
-    pass
+    _class_id = 80
 
 
 class Vec2_Knob(Array_Knob):
+    _can_link = True
+
     def arraySize(self) -> int:
         return 2
 
-    def singleValue(self) -> bool:
-        return not isinstance(self._value, list)
-
-    def setSingleValue(self, single: bool) -> bool:
-        return self.setValue(self.value(0) if single else [self.value(i) for i in range(self.arraySize())])
-
-    def value(self, index: int | None = None) -> Any:
-        if index is not None and index not in range(self.arraySize()):
-            raise IndexError(index)
-        if self.singleValue():
-            return self._value
-        return self._value.copy() if index is None else self._value[index]
-
-    def getValue(self, index: int | None = None) -> Any:
-        return self.value(index)
-
-    def setValue(self, value: Any, index: int | None = None) -> bool:
-        if isinstance(value, Sequence):
-            if len(value) != self.arraySize():
-                raise ValueError(f"expected {self.arraySize()} components")
-            return self._assign([float(x) for x in value])
-        if index is None or (index == 0 and self.singleValue()):
-            return self._assign(float(value))
-        if index not in range(self.arraySize()):
-            raise IndexError(index)
-        pair = [self.value(i) for i in range(self.arraySize())]
-        pair[index] = float(value)
-        return self._assign(pair)
-
-    def toScript(self) -> str:
-        if self.singleValue():
-            return super().toScript()
-        return " ".join(format(x, ".10g") for x in self._value)
-
-    def fromScript(self, text: str) -> bool:
-        parts = text.split()
-        return self.setValue(float(parts[0]) if len(parts) == 1 else parts)
-
 
 class _ProxyScaleKnob(Vec2_Knob):
+    _class_id = 78
+
     def Class(self) -> str:
         return "Array_Knob"
 
 
 class WH_Knob(Vec2_Knob):
-    pass
+    _class_id = 14
+    _initial_range = (0.0, 100.0)
+    _components = "wh"
 
 
 class XY_Knob(Vec2_Knob):
+    _class_id = 12
+    _can_link = False
+    _components = "xy"
+
     def x(self) -> float:
         return self.value(0)
 
@@ -588,11 +978,14 @@ class XY_Knob(Vec2_Knob):
         return self.value(1)
 
     def value(self, index: int | None = None) -> Any:
-        value = super().value(index)
+        value = super().getValue(index)
         return tuple(value) if isinstance(value, list) else value
 
 
 class BBox_Knob(XY_Knob):
+    _class_id = 15
+    _components = "xyrt"
+
     def setX(self, value: float) -> None:
         self.setValue(value, 0)
 
@@ -616,6 +1009,14 @@ class BBox_Knob(XY_Knob):
 
 
 class AColor_Knob(Vec2_Knob):
+    _class_id = 19
+    _components = "rgba"
+
+    def __init__(self, name: str, label: str | None = None):
+        super().__init__(name, label)
+        self._value = [0.0] * self.arraySize()
+        self._remember_default()
+
     def arraySize(self) -> int:
         return 4
 
@@ -709,6 +1110,12 @@ class Format:
 
 
 class Format_Knob(Knob):
+    _class_id = 17
+
+    def _reset_default(self):
+        if self._default_state is not _UNSET:
+            self.fromScript(self._default_state or "0")
+
     def _state(self):
         return self.toScript() if self._value is not None else None
 
@@ -765,20 +1172,28 @@ class Unsigned_Knob(Array_Knob):
 
 
 class ColorChip_Knob(Unsigned_Knob):
-    def value(self) -> int:
-        return int(self._value)
+    _class_id = 40
 
-    def setValue(self, value: int) -> bool:
-        return self._assign(operator.index(value))
+    def value(self) -> int:
+        return int(self.getValue())
+
+    def setValue(self, value: int, /) -> bool:  # pyright: ignore[reportIncompatibleMethodOverride]
+        return super().setValue(operator.index(value))
 
     def fromScript(self, text: str) -> bool:
-        return self.setValue(int(text, 0))
+        if text.startswith(("{", "(")):
+            return super().fromScript(text)
+        return super().fromScript(str(int(text, 0)))
 
     def toScript(self) -> str:
+        if self._curves or self._views:
+            return super().toScript()
         return hex(self.value()) if self.value() else "0"
 
 
 class Enumeration_Knob(Unsigned_Knob):
+    _class_id = 4
+
     def __init__(self, name: str, label: str, values: Sequence[str]):
         super().__init__(name, label)
         self._entries = list(values)
@@ -789,18 +1204,19 @@ class Enumeration_Knob(Unsigned_Knob):
         return self._entries.copy()
 
     def value(self) -> str:
-        return self._entries[self._value].split("\t")[0] if self._entries else ""
+        index = int(super().getValue())
+        return self._entries[index].split("\t")[0] if 0 <= index < len(self._entries) else ""
 
-    def getValue(self) -> float:
-        return float(self._value)
+    def getValue(self, index=None, view=None, time=None) -> float:
+        return super().getValue(index, view, time)
 
     def _select(self, index: int) -> bool:
         if (index < self._base_count <= self._value
                 and self._value == len(self._entries) - 1):
             self._entries.pop()
-        return self._assign(index)
+        return super().setValue(index)
 
-    def setValue(self, value: int | str) -> bool:
+    def setValue(self, value: int | str, /) -> bool:  # pyright: ignore[reportIncompatibleMethodOverride]
         entries = self._entries
         if isinstance(value, int):
             if 0 <= value < len(entries):
@@ -814,21 +1230,29 @@ class Enumeration_Knob(Unsigned_Knob):
             if value == key or value in aliases:
                 return self._select(index)
         self._entries.append(value)
-        self._assign(len(self._entries) - 1)
+        super().setValue(len(self._entries) - 1)
         return False
 
     def toScript(self) -> str:
+        if self._curves or self._views:
+            return super().toScript()
         return self.value()
 
     def fromScript(self, text: str) -> bool:
+        if text.startswith(("{", "(")) and text not in self._entries:
+            return super().fromScript(text)
+        self._curves.clear()
+        self._views.clear()
         return self.setValue(text)
 
 
 class EditableEnumeration_Knob(Enumeration_Knob):
-    pass
+    _class_id = 85
 
 
 class Channel_Knob(Knob):
+    _class_id = 11
+
     def setValue(self, value: str) -> None:
         if self._owner and self._owner.Class() == "Copy" and self.name().startswith(("from", "to")):
             self._assign(value.removeprefix("rgba."))
@@ -847,4 +1271,4 @@ class Channel_Knob(Knob):
 
 
 class ChannelMask_Knob(Channel_Knob):
-    pass
+    _class_id = 10

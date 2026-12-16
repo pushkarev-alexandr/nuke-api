@@ -186,6 +186,7 @@
     },
     "proxy_scale": {
       "type": "_ProxyScaleKnob",
+      "range": [0.1, 1],
       "label": "proxy scale",
       "default": 0.5
     },
@@ -262,21 +263,26 @@
     },
     "first_frame": {
       "type": "Array_Knob",
+      "class_id": 3,
       "label": "frame range",
       "default": 1.0
     },
     "last_frame": {
       "type": "Array_Knob",
+      "class_id": 3,
+      "range": [0, 100],
       "label": "",
       "default": 100.0
     },
     "fps": {
       "type": "Array_Knob",
+      "range": [0, 24],
       "label": "fps",
       "default": 24.0
     },
     "colorManagement": {
       "type": "Enumeration_Knob",
+      "class_id": 68,
       "label": "color management",
       "default": "Nuke",
       "values": [
@@ -286,6 +292,8 @@
     },
     "OCIO_config": {
       "type": "Enumeration_Knob",
+      "class_id": 68,
+      "range": [0, 4],
       "label": "OCIO config",
       "default": "nuke-default"
     },
@@ -373,6 +381,7 @@
     },
     "colorspace": {
       "type": "Enumeration_Knob",
+      "class_id": 68,
       "label": "Input Transform",
       "default": "default"
     },
@@ -383,11 +392,13 @@
     },
     "first": {
       "type": "Int_Knob",
+      "range": [0, 2147483647],
       "label": "Frame Range",
       "default": 1
     },
     "last": {
       "type": "Int_Knob",
+      "range": [0, 2147483647],
       "label": "",
       "default": 1
     },
@@ -476,6 +487,7 @@
     },
     "filter": {
       "type": "Enumeration_Knob",
+      "range": [0, 3],
       "label": "",
       "default": "gaussian",
       "values": [
@@ -487,6 +499,8 @@
     },
     "quality": {
       "type": "Array_Knob",
+      "class_id": 3,
+      "range": [0, 15],
       "label": "",
       "default": 15.0
     },
@@ -559,6 +573,7 @@
     },
     "colorspace": {
       "type": "Enumeration_Knob",
+      "class_id": 68,
       "label": "output transform",
       "default": "default"
     },
@@ -569,11 +584,13 @@
     },
     "first": {
       "type": "Array_Knob",
+      "class_id": 3,
       "label": "frame range",
       "default": 1.0
     },
     "last": {
       "type": "Array_Knob",
+      "class_id": 3,
       "label": "",
       "default": 1.0
     },

@@ -331,6 +331,34 @@ class EnvironmentTests(unittest.TestCase):
         """, mode="GUI")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    @unittest.skipUnless(importlib.util.find_spec("PySide6"), "PySide6 required")
+    def test_int_knob_editors(self):
+        result = run_python("""
+            import nuke, nukescripts
+            from PySide6.QtWidgets import QLineEdit, QSlider
+            knob = nuke.Int_Knob("count", "Count")
+            knob.setRange(2, 8)
+            panel = nukescripts.PythonPanel("Settings")
+            panel.addKnob(knob)
+            panel.create()
+            widget = knob.makeWidget()
+            slider = widget.findChild(QSlider)
+            slider.setValue(500)
+            assert knob.value() == 5
+            field = panel._dialog.findChild(QLineEdit, "count")
+            assert field.text() == "5"
+            field.setText("12")
+            field.editingFinished.emit()
+            assert knob.value() == 12 and slider.value() == 1000
+            knob.setRange(0, 24)
+            assert slider.value() == 500
+            knob.setName("quantity")
+            assert panel.knobs()["quantity"] is knob and field.objectName() == "quantity"
+            panel.removeKnob(knob)
+            panel.destroy()
+        """, mode="GUI")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_temp_dir_at_import(self):
         for configured in (False, True):
             with self.subTest(configured=configured):

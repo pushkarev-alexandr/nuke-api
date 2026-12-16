@@ -48,6 +48,7 @@ if gui and major >= 16:
 
 _schema = _profiles[_reference]
 live_file_frame: bool = _schema["live_file_frame"]
+legacy_array_api: bool = _schema["legacy_array_api"]
 knobs = _data("knobs.json")
 graph_nodes = _data("graph-nodes.json")
 formats = _data("formats.json")

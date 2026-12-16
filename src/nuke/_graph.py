@@ -25,6 +25,7 @@ _ALL_METADATA = object()
 class Node:
     def __init__(self, node_class: str, name: str):
         self._class = node_class
+        self._context_frame = 0 if node_class == "Root" else frame()
         self._attached = True
         self._callbacks_enabled = False
         self._parent: Group | None = None
@@ -46,6 +47,9 @@ class Node:
         if node_class not in ("Root", "Preferences", "PanelNode"):
             for key, initial in (("xpos", _UNPLACED), ("ypos", 0)):
                 coord = knobs._FrameKnob(key, "INVISIBLE")
+                coord._class_id = 3
+                if key == "xpos":
+                    coord.setRange(0, _UNPLACED)
                 coord.setValue(initial)
                 coord._remember_default()
                 self._attach_knob(coord)
@@ -80,6 +84,10 @@ class Node:
                 knob = knob_type(key, spec["label"], values)
             else:
                 knob = knob_type(key, spec["label"])
+            if "class_id" in spec:
+                knob._class_id = spec["class_id"]
+            if "range" in spec:
+                knob.setRange(*spec["range"])
             knob.setValue(name if key == "name" and self._class != "Root" else spec["default"])
             if "default_script" in spec:
                 knob.fromScript(spec["default_script"])
@@ -241,6 +249,16 @@ class Node:
     def addKnob(self, knob: knobs.Knob) -> None:
         self._attach_knob(knob)
         self._user_knobs.add(knob.name())
+
+    def _rename_knob(self, knob: knobs.Knob, name: str) -> None:
+        self._require_attached()
+        old = knob.name()
+        if name in self._knobs:
+            raise ValueError(f"Knob {name!r} is already attached")
+        self._knobs = {name if key == old else key: value for key, value in self._knobs.items()}
+        if old in self._user_knobs:
+            self._user_knobs.remove(old)
+            self._user_knobs.add(name)
 
     def removeKnob(self, knob: knobs.Knob) -> None:
         self._require_attached()

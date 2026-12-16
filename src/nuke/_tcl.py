@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from . import _graph as graph
 from . import _plugins
-from ._knobs import Double_Knob, EvalString_Knob, File_Knob, Knob
+from ._knobs import Array_Knob, EvalString_Knob, File_Knob, Knob
 
 if TYPE_CHECKING:
     from tkinter import Tk
@@ -45,8 +45,12 @@ def _value(path: str, default: str | None = None) -> str:
         if default is not None:
             return default
         raise
-    if isinstance(knob, Double_Knob):
-        return format(knob.value(time=_evaluation_frame.get()), ".10g")
+    if isinstance(knob, Array_Knob) and knob.isAnimated():
+        time = _evaluation_frame.get()
+        value = knob.valueAt(graph.frame() if time is None else time)
+        if isinstance(value, list):
+            return " ".join(format(component, ".10g") for component in value)
+        return format(value, ".10g")
     if isinstance(knob, File_Knob):
         return knob._evaluate_at(graph.frame())
     return knob.evaluate() if isinstance(knob, EvalString_Knob) else knob.toScript()

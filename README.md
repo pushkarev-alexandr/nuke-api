@@ -488,13 +488,45 @@ The same comparison tests ran on Windows in Foundry Nuke **15.1v10, 16.0v7, 17.0
 
 Public API names and method behavior were checked against the Foundry reference. [Python API index](https://learn.foundry.com/nuke/developers/70/pythonreference/identifier-index.html) · [Node methods](https://learn.foundry.com/nuke/developers/70/pythonreference/nuke.Node-class.html)
 
-This release focuses on debugging script logic in memory. Rendering, pixel sampling, `.nk` file I/O, knob animation, and the DAG user interface are outside its scope.
+This release focuses on debugging script logic in memory. Rendering, pixel sampling, `.nk` file I/O, and the DAG user interface are outside its scope.
 
 `nuke.Tab_Knob` supports named tabs and groups on nodes and PythonPanel. In GUI panels, `TABBEGINGROUP` and `TABBEGINCLOSEDGROUP` start collapsible sections, and `TABENDGROUP` ends the current section.
 
-`Double_Knob` supports scalar defaults, component 0, slider ranges, smooth keyframes
-with constant extrapolation, and animation curves. Call `setAnimated()` before
-`setValueAt(value, time)` to record keys. Expressions support numeric arithmetic,
-Tcl math functions, `frame`, `curve`, and scalar knob references such as
-`Blur1.mix`. Views share one curve. The PythonPanel slider follows `setRange()`;
-the adjacent numeric field accepts values beyond that range.
+### Numeric knobs and animation
+
+`Int_Knob`, `Double_Knob`, and other `Array_Knob` subclasses share slider ranges,
+defaults, and animation methods. The slider follows `setRange()`. The numeric
+field and Python can still set values outside that range.
+
+```python
+node = nuke.nodes.Blur()
+count = nuke.Int_Knob("count", "Count")
+node.addKnob(count)
+count.setRange(2, 8)
+count.setValue(12)
+assert (count.min(), count.max(), count.value()) == (2, 8, 12)
+
+count.setAnimated()
+count.setValueAt(2, 1)
+count.setValueAt(7, 11)
+assert count.getKeyList() == [1, 11]
+assert count.valueAt(6) == 4.5
+```
+
+`Int_Knob.value()` returns an integer. `getValue()` and `valueAt()` preserve
+fractional values. Call `setAnimated()` before `setValueAt()` to record keys,
+or call `setKeyAt()` to key an existing value. Vector knobs support separate
+curves per component. Use `splitView()` to give a configured secondary view
+its own values and curves. `resetToDefault()` is available in Nuke 17 profiles.
+
+The curve evaluator supports smooth keys with constant extrapolation, numeric
+expressions, Tcl math functions, `frame`, `curve`, and scalar references such as
+`Blur1.mix`. Expression derivatives through order three and integrals are
+numerical approximations. In profiles through 17.0, numeric knobs on ordinary
+nodes use the node's creation frame and `getIntegral()` uses the last stored
+component value. In 17.1 the current frame and evaluated curve are used.
+
+Use `setName()` to rename a user knob and `fullyQualifiedName()` to get its
+node path. Diagnostics go to Python's `nuke` logger. `makeWidget()` uses the
+same PySide6 controls as PythonPanel in GUI mode. The caller owns the widget
+and controls when it is shown.

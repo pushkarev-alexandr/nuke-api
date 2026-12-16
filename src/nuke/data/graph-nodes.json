@@ -17,16 +17,22 @@
       },
       "scale": {
         "type": "Array_Knob",
+        "class_id": 78,
+        "range": [0.1, 10],
         "label": "",
         "default": 1.0
       },
       "box_width": {
         "type": "Array_Knob",
+        "class_id": 3,
+        "range": [0, 200],
         "label": "width/height",
         "default": 200.0
       },
       "box_height": {
         "type": "Array_Knob",
+        "class_id": 3,
+        "range": [0, 200],
         "label": "",
         "default": 200.0
       },
@@ -55,6 +61,7 @@
       },
       "filter": {
         "type": "Enumeration_Knob",
+        "range": [0, 2],
         "label": "",
         "default": "cubic",
         "values": [
@@ -99,6 +106,7 @@
     },
     "filter17": {
       "type": "Enumeration_Knob",
+      "range": [0, 2],
       "label": "",
       "default": "cubic",
       "values": [
@@ -125,6 +133,7 @@
     "knobs": {
       "operation": {
         "type": "Enumeration_Knob",
+        "range": [0, 22],
         "label": "",
         "default": "over",
         "values": [
@@ -211,6 +220,7 @@
     "knobs": {
       "which": {
         "type": "Array_Knob",
+        "class_id": 3,
         "label": "",
         "default": 0.0
       }
@@ -253,11 +263,13 @@
       },
       "first": {
         "type": "Array_Knob",
+        "class_id": 3,
         "label": "frame range",
         "default": 1.0
       },
       "last": {
         "type": "Array_Knob",
+        "class_id": 3,
         "label": "",
         "default": 1.0
       }
@@ -271,11 +283,13 @@
     "knobs": {
       "scale": {
         "type": "WH_Knob",
+        "range": [0.1, 10],
         "label": "scale",
         "default": 1.0
       },
       "filter": {
         "type": "Enumeration_Knob",
+        "range": [0, 2],
         "label": "",
         "default": "cubic",
         "values": [
@@ -307,6 +321,7 @@
       },
       "rotate": {
         "type": "Double_Knob",
+        "range": [-180, 180],
         "label": "rotate",
         "default": 0.0
       },
@@ -320,17 +335,20 @@
       },
       "skewX": {
         "type": "Double_Knob",
+        "range": [-1, 1],
         "label": "skew X",
         "default": 0.0
       },
       "skewY": {
         "type": "Double_Knob",
+        "range": [-1, 1],
         "label": "skew Y",
         "default": 0.0
       }
     },
     "filter17": {
       "type": "Enumeration_Knob",
+      "range": [0, 2],
       "label": "",
       "default": "cubic",
       "values": [
@@ -395,21 +413,25 @@
       },
       "blackpoint": {
         "type": "AColor_Knob",
+        "range": [-1, 1],
         "label": "",
         "default": 0.0
       },
       "whitepoint": {
         "type": "AColor_Knob",
+        "range": [0, 4],
         "label": "",
         "default": 1.0
       },
       "multiply": {
         "type": "AColor_Knob",
+        "range": [0, 4],
         "label": "",
         "default": 1.0
       },
       "gamma": {
         "type": "AColor_Knob",
+        "range": [0.2, 5],
         "label": "",
         "default": 1.0
       },
@@ -425,16 +447,19 @@
       },
       "black": {
         "type": "AColor_Knob",
+        "range": [-1, 1],
         "label": "lift",
         "default": 0.0
       },
       "white": {
         "type": "AColor_Knob",
+        "range": [0, 4],
         "label": "gain",
         "default": 1.0
       },
       "add": {
         "type": "AColor_Knob",
+        "range": [-1, 1],
         "label": "offset",
         "default": 0.0
       },
@@ -638,6 +663,7 @@
     "knobs": {
       "number": {
         "type": "Array_Knob",
+        "class_id": 3,
         "label": "INVISIBLE",
         "default": 0.0
       }

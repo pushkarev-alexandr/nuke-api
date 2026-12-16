@@ -9,10 +9,108 @@ from nuke._panel import _picker
 from nuke._tcl import split_list
 
 
+def _editor(knob, refresh):
+    w = _widgets()
+    if isinstance(knob, nuke.Script_Knob):
+        field = control = w.QPushButton()
+        control.clicked.connect(lambda: knob.execute())
+        update = lambda: control.setText(knob.label() or knob.name())
+    elif isinstance(knob, nuke.Text_Knob):
+        field = control = w.QLabel()
+        update = lambda: control.setText(knob.value())
+    elif isinstance(knob, (nuke.Int_Knob, nuke.Double_Knob)):
+        from PySide6.QtCore import Qt
+        field = w.QWidget()
+        row = w.QHBoxLayout(field)
+        row.setContentsMargins(0, 0, 0, 0)
+        control = w.QLineEdit()
+        slider = w.QSlider(Qt.Orientation.Horizontal)
+        slider.setRange(0, 1000)
+        row.addWidget(control)
+        row.addWidget(slider)
+        def commit_number():
+            try:
+                number = int if isinstance(knob, nuke.Int_Knob) else float
+                knob.setValue(number(control.text()))
+            except ValueError:
+                refresh()
+        control.editingFinished.connect(commit_number)
+        def slide(position):
+            value = knob.minimum() + (knob.maximum() - knob.minimum()) * position / 1000
+            knob.setValue(round(value) if isinstance(knob, nuke.Int_Knob) else value)
+        slider.valueChanged.connect(slide)
+        def update():
+            import math
+            value = knob.value()
+            control.setText(format(value, ".10g"))
+            span = knob.maximum() - knob.minimum()
+            fraction = (value - knob.minimum()) / span if span else 0
+            slider.setEnabled(bool(span) and math.isfinite(fraction))
+            blocked = slider.blockSignals(True)
+            try:
+                slider.setValue(round(1000 * max(0, min(1, fraction))))
+            finally:
+                slider.blockSignals(blocked)
+    elif isinstance(knob, nuke.Boolean_Knob):
+        field = control = w.QCheckBox()
+        control.toggled.connect(knob.setValue)
+        update = lambda: control.setChecked(knob.value())
+    elif isinstance(knob, nuke.Enumeration_Knob):
+        field = control = w.QComboBox()
+        control.addItems([v.split("\t")[0] for v in knob.values()])
+        control.currentIndexChanged.connect(knob.setValue)
+        update = lambda: control.setCurrentIndex(int(knob.getValue()))
+    elif isinstance(knob, nuke.Multiline_Eval_String_Knob):
+        field = control = w.QPlainTextEdit()
+        control.textChanged.connect(lambda: knob.setValue(control.toPlainText()))
+        def update():
+            if control.toPlainText() != knob.value():
+                control.setPlainText(knob.value())
+    elif isinstance(knob, nuke.String_Knob):
+        control = w.QLineEdit()
+        field = _picker("file", control) if isinstance(knob, nuke.File_Knob) else control
+        control.textChanged.connect(knob.setValue)
+        update = lambda: control.setText(knob.toScript())
+    else:
+        field = control = w.QLineEdit()
+        def commit():
+            try:
+                knob.fromScript(control.text())
+            except (TypeError, ValueError):
+                refresh()
+        control.editingFinished.connect(commit)
+        update = lambda: control.setText(knob.toScript())
+    control.setObjectName(knob.name())
+    return field, control, update
+
+
+def _make_widget(knob):
+    def refresh():
+        blocked = control.blockSignals(True)
+        try:
+            update()
+        finally:
+            control.blockSignals(blocked)
+        field.setEnabled(knob.enabled() and not knob.getFlag(nuke.READ_ONLY))
+        field.setToolTip(knob.tooltip())
+        control.setObjectName(knob.name())
+
+    field, control, update = _editor(knob, refresh)
+    refresh()
+    knob._widget_updates.append(refresh)
+    field.destroyed.connect(lambda: knob._widget_updates.remove(refresh))
+    return field
+
+
 class _PanelNode(nuke.PanelNode):
-    def __init__(self, refresh):
+    def __init__(self, refresh, rename):
+        self._rename_editor = rename
         self._refresh_editor = refresh
         super().__init__()
+
+    def _rename_knob(self, knob, name):
+        super()._rename_knob(knob, name)
+        self._rename_editor(knob.name(), name)
 
     def _knob_changed(self, knob):
         self._refresh_editor(knob)
@@ -29,7 +127,7 @@ class PythonPanel:
         self._scrollable = scrollable
         self._dialog = None
         self._editors = {}
-        self._node = _PanelNode(self._refresh)
+        self._node = _PanelNode(self._refresh, self._rename_editor)
         self._defaults = {"name": "", "knobChanged": ""}
         self._min_size = (0, 0)
         self._max_size = (16777215, 16777215)
@@ -39,6 +137,14 @@ class PythonPanel:
         self._isModalDialog = False
         self._result = None
         self.okButton = self.cancelButton = None
+
+    def _rename_editor(self, old, name):
+        self._defaults[name] = self._defaults.pop(old)
+        if old in self._editors:
+            self._editors[name] = self._editors.pop(old)
+            self._editors[name][1].setObjectName(name)
+        if old in getattr(self, "_sections", {}):
+            self._sections[name] = self._sections.pop(old)
 
     def addKnob(self, knob):
         self._node.addKnob(knob)
@@ -119,74 +225,7 @@ class PythonPanel:
             self._add_section(knob)
             return
         label = w.QLabel(self._dialog)
-        if isinstance(knob, nuke.Script_Knob):
-            field = control = w.QPushButton()
-            control.clicked.connect(lambda: knob.execute())
-            update = lambda: control.setText(knob.label() or knob.name())
-        elif isinstance(knob, nuke.Text_Knob):
-            field = control = w.QLabel()
-            update = lambda: control.setText(knob.value())
-        elif isinstance(knob, nuke.Double_Knob):
-            from PySide6.QtCore import Qt
-            field = w.QWidget()
-            row = w.QHBoxLayout(field)
-            row.setContentsMargins(0, 0, 0, 0)
-            control = w.QLineEdit()
-            slider = w.QSlider(Qt.Orientation.Horizontal)
-            slider.setRange(0, 1000)
-            row.addWidget(control)
-            row.addWidget(slider)
-            def commit_number():
-                try:
-                    knob.setValue(float(control.text()))
-                except ValueError:
-                    self._refresh(knob)
-            control.editingFinished.connect(commit_number)
-            def slide(position):
-                knob.setValue(knob.minimum() + (knob.maximum() - knob.minimum()) * position / 1000)
-            slider.valueChanged.connect(slide)
-            def update():
-                import math
-                value = knob.value()
-                control.setText(format(value, ".10g"))
-                span = knob.maximum() - knob.minimum()
-                fraction = (value - knob.minimum()) / span if span else 0
-                slider.setEnabled(bool(span) and math.isfinite(fraction))
-                blocked = slider.blockSignals(True)
-                try:
-                    slider.setValue(round(1000 * max(0, min(1, fraction))))
-                finally:
-                    slider.blockSignals(blocked)
-        elif isinstance(knob, nuke.Boolean_Knob):
-            field = control = w.QCheckBox()
-            control.toggled.connect(knob.setValue)
-            update = lambda: control.setChecked(knob.value())
-        elif isinstance(knob, nuke.Enumeration_Knob):
-            field = control = w.QComboBox()
-            control.addItems([v.split("\t")[0] for v in knob.values()])
-            control.currentIndexChanged.connect(knob.setValue)
-            update = lambda: control.setCurrentIndex(int(knob.getValue()))
-        elif isinstance(knob, nuke.Multiline_Eval_String_Knob):
-            field = control = w.QPlainTextEdit()
-            control.textChanged.connect(lambda: knob.setValue(control.toPlainText()))
-            def update():
-                if control.toPlainText() != knob.value():
-                    control.setPlainText(knob.value())
-        elif isinstance(knob, nuke.String_Knob):
-            control = w.QLineEdit()
-            field = _picker("file", control) if isinstance(knob, nuke.File_Knob) else control
-            control.textChanged.connect(knob.setValue)
-            update = lambda: control.setText(knob.toScript())
-        else:
-            field = control = w.QLineEdit()
-            def commit():
-                try:
-                    knob.fromScript(control.text())
-                except (TypeError, ValueError):
-                    self._refresh(knob)
-            control.editingFinished.connect(commit)
-            update = lambda: control.setText(knob.toScript())
-        control.setObjectName(knob.name())
+        field, control, update = _editor(knob, lambda: self._refresh(knob))
         if knob in (self.okButton, self.cancelButton):
             self._buttons.addWidget(field)
         else:

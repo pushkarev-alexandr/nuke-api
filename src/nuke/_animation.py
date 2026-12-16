@@ -1,14 +1,14 @@
 """Smooth scalar animation curves for numeric knobs."""
 from __future__ import annotations
 
-from bisect import bisect_left
+from bisect import bisect_right
 from contextvars import ContextVar
 from dataclasses import dataclass
 import math
 import re
 
 
-_evaluating = ContextVar("_evaluating", default=())
+_evaluating: ContextVar[tuple[AnimationCurve, ...]] = ContextVar("_evaluating", default=())
 _token = re.compile(r"(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_]\w*(?:\.\w+)*|\s+|[-+*/%<>=!&|?:(),]")
 
 
@@ -19,16 +19,24 @@ class AnimationKey:
 
 
 class AnimationCurve:
-    def __init__(self, knob):
+    def __init__(self, knob, index=0, view=None):
         self._knob = knob
+        self._index = index
+        self._view = view
         self._points = {}
         self._expression = "curve"
+
+    def _copy(self, knob, index, view):
+        curve = AnimationCurve(knob, index, view)
+        curve._points = self._points.copy()
+        curve._expression = self._expression
+        return curve
 
     def knob(self):
         return self._knob
 
     def knobIndex(self):
-        return 0
+        return self._index
 
     def keys(self):
         return [AnimationKey(t, self._points[t]) for t in sorted(self._points)]
@@ -37,22 +45,22 @@ class AnimationCurve:
         return len(self._points)
 
     def setKey(self, time, value):
-        self._knob.setValueAt(value, time)
+        self._knob.setValueAt(value, time, self._index, self._view)
         return AnimationKey(float(time), float(value))
 
     def expression(self):
         return self._expression
 
     def setExpression(self, expression):
-        self._knob.setExpression(expression)
+        self._knob.setExpression(expression, self._index, self._view)
 
-    def _sample(self, time):
+    def _sample(self, time, order=0):
         times = sorted(self._points)
-        if not times:
+        if not times or order > 3:
             return 0.0
-        i = bisect_left(times, time)
-        if i == len(times) or i == 0 or times[i] == time:
-            return self._points[times[min(i, len(times) - 1)]]
+        i = bisect_right(times, time)
+        if i == len(times) or i == 0:
+            return 0.0 if order else self._points[times[max(i - 1, 0)]]
         values = [self._points[t] for t in times]
         spans = [b - a for a, b in zip(times, times[1:])]
         rates = [(b - a) / dt for a, b, dt in zip(values, values[1:], spans)]
@@ -68,15 +76,54 @@ class AnimationCurve:
             slopes[-1] = (3 * rates[-1] - slopes[-2]) / 2
         span = spans[i-1]
         u = (time - times[i-1]) / span
-        v = 1 - u
-        return (v*v*(1+2*u)*values[i-1] + u*u*(3-2*u)*values[i]
-                + span*u*v*(v*slopes[i-1] - u*slopes[i]))
+        # Hermite polynomial on this interval, in normalized time u.
+        a = span * (slopes[i-1] + slopes[i] - 2*rates[i-1])
+        b = span * (3*rates[i-1] - 2*slopes[i-1] - slopes[i])
+        c = span * slopes[i-1]
+        if order == 1:
+            return (3*a*u*u + 2*b*u + c) / span
+        if order == 2:
+            return (6*a*u + 2*b) / span**2
+        if order == 3:
+            return 6*a / span**3
+        return ((a*u + b)*u + c)*u + values[i-1]
+
+    def _derivative(self, n, time):
+        if n < 0:
+            raise ValueError("expected a non-negative order")
+        if self._expression == "curve":
+            return self._sample(time, n)
+        if n == 0:
+            return self.evaluate(time)
+        if n > 3:
+            return 0.0
+        # Central differences for expressions that are not plain splines.
+        h = 0.001
+        samples = [self.evaluate(time + (i - n/2)*h) for i in range(n+1)]
+        for _ in range(n):
+            samples = [(b-a)/h for a, b in zip(samples, samples[1:])]
+        return samples[0]
+
+    def _integral(self, start, end):
+        if end < start:
+            return -self._integral(end, start)
+        # Simpson's rule is exact on each cubic. Subdivide for expressions.
+        bounds = [start, *sorted(t for t in self._points if start < t < end), end]
+        steps = 1 if self._expression == "curve" else 32
+        result = 0.0
+        for left, right in zip(bounds, bounds[1:]):
+            dt = (right - left) / steps
+            for i in range(steps):
+                t = left + dt*i
+                result += dt/6 * (self.evaluate(t) + 4*self.evaluate(t + dt/2) + self.evaluate(t + dt))
+        return result
 
     def evaluate(self, time):
         time = float(time)
         if self._expression == "curve":
             return self._sample(time)
         from . import _graph, _tcl
+        from ._knobs import Array_Knob
         from tkinter import TclError
 
         active = _evaluating.get()
@@ -104,7 +151,7 @@ class AnimationCurve:
                     other = node.knob(name) if node else None
                     if other is None:
                         raise ValueError(f"Unknown knob in expression: {word}")
-                    value = other.valueAt(time) if hasattr(other, "valueAt") else other.value()
+                    value = other.valueAt(time, view=self._view) if isinstance(other, Array_Knob) else other.value()
                 parts[i] = f"({float(value)!r})"
             return float(_tcl._interpreter().tk.call("expr", "".join(parts)))
         except TclError as exc:
