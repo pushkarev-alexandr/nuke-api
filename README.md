@@ -360,9 +360,26 @@ if nuke.GUI:
     nuke.menu("Nuke").findItem("Studio/Create Blur").invoke()
 ```
 
+Use `nuke.toolbar("Nodes")` to access the same menu as `nuke.menu("Nodes")`.
+`nuke.toolbar(name)` creates a missing toolbar and returns its `Menu`. Pass
+`create=False` to look it up without creating it. A custom toolbar also becomes
+available through `nuke.menu(name)`. The `nuke.ToolBar(name)` constructor requires
+a new name and returns a `ToolBar` sharing that menu's entries. Nuke owns
+`MenuBar` instances, so calling `nuke.MenuBar()` raises `TypeError`.
+
 Menu paths support nested registration, lookup, removal, separators and insertion
 by index. Commands accept Python callables and script strings. Items expose a
-PySide6 `QAction` through `action()`. The offline menu tree includes common
+PySide6 `QAction` through `action()`. Use `addAction(action)` to attach an existing
+action. The item retains its shortcut and triggers its connected slots on
+`invoke()`. Qt propagates changes to actions directly. `updateMenuItems()`
+requests a widget refresh.
+
+`nuke.hotkeys()` returns an indented listing of the built-in menu trees, with
+shortcuts separated from labels by tabs. It includes commands added under those
+roots and omits separate custom toolbars. In terminal mode, `toolbar()`,
+`ToolBar(name)` and `hotkeys()` raise `RuntimeError("not in GUI mode")`.
+
+The offline menu tree includes common
 top-level sections and a subset of node creation shortcuts such as `Filter/Blur`.
 Built-in node commands run through the offline graph. The library does not load
 studio menu files, display a main menu bar, or emulate Nuke's undo groups,

@@ -89,6 +89,16 @@ class ReferenceBehavior(unittest.TestCase):
         for name in ("Nuke", "Nodes", "Unknown"):
             with self.assertRaisesRegex(RuntimeError, "not in GUI mode"):
                 nuke.menu(name)
+            for create in (True, False):
+                with self.assertRaisesRegex(RuntimeError, "not in GUI mode"):
+                    nuke.toolbar(name, create)
+            with self.assertRaisesRegex(RuntimeError, "not in GUI mode"):
+                nuke.ToolBar(name)
+        with self.assertRaisesRegex(TypeError, "cannot create 'MenuBar' instances"):
+            nuke.MenuBar()
+        for cls in (nuke.Menu, nuke.ToolBar, nuke.MenuBar):
+            self.assertTrue(callable(cls.addAction))
+            self.assertTrue(callable(cls.updateMenuItems))
 
     def test_tprint(self):
         stream = io.StringIO()

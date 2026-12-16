@@ -4,7 +4,7 @@ from __future__ import annotations
 import __main__
 import json
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal, overload
 
 from . import _runtime
 from ._plugins import icon_path
@@ -71,26 +71,31 @@ class MenuItem:
         elif isinstance(self._command, str):
             import nuke
             import nukescripts
-            namespace = vars(__main__)
+            namespace = __main__.__dict__
             namespace.setdefault("nuke", nuke)
             namespace.setdefault("nukescripts", nukescripts)
             exec(self._command, namespace)
+        elif not isinstance(self, Menu) and not self._action.isSeparator():
+            # An action supplied by the caller owns its triggered connections.
+            self._action.trigger()
 
 
-class Menu(MenuItem):
-    def __init__(self, name: str):
-        from PySide6.QtWidgets import QMenu
-        self._widget: QMenu = QMenu(name)
-        super().__init__(self._widget.menuAction(), name)
-        self._items: list[MenuItem] = []
+class _MenuContainer:
+    _widget: QMenu
+    _items: list[MenuItem]
+    _name: str
+
+    def name(self) -> str:
+        return self._name
 
     def items(self) -> list[MenuItem]:
         return self._items.copy()
 
     def findItem(self, name: str) -> MenuItem | None:
         first, sep, rest = name.replace("\\", "/").partition("/")
+        first = first.replace("&", "")
         for item in self._items:
-            if item.name() == first:
+            if item.name().replace("&", "") == first:
                 if not sep:
                     return item
                 if isinstance(item, Menu):
@@ -107,8 +112,8 @@ class Menu(MenuItem):
             self._widget.addAction(item.action())
             self._items.append(item)
 
-    def _parent(self, path: str) -> tuple[Menu, str]:
-        parent = self
+    def _parent(self, path: str) -> tuple[_MenuContainer, str]:
+        parent: _MenuContainer = self
         *parts, name = path.replace("\\", "/").split("/")
         for part in parts:
             parent = parent.addMenu(part)
@@ -129,6 +134,17 @@ class Menu(MenuItem):
             item.action().setToolTip(tooltip)
         parent._insert(item, index)
         return item
+
+    def addAction(self, action: QAction) -> bool:
+        from PySide6.QtGui import QAction
+        if not isinstance(action, QAction):
+            raise TypeError("expected a QAction")
+        self._insert(MenuItem(action, action.text()), -1)
+        return True
+
+    def updateMenuItems(self) -> None:
+        # Qt already propagates changes to attached actions synchronously.
+        self._widget.update()
 
     def addCommand(self, name: str, command: Command | object = _DEFAULT, shortcut: str = "",
                    icon: str | None = None, tooltip: str = "", index: int = -1,
@@ -182,12 +198,37 @@ class Menu(MenuItem):
         return True
 
 
+class Menu(MenuItem, _MenuContainer):
+    def __init__(self, name: str):
+        from PySide6.QtWidgets import QMenu
+        self._widget = QMenu(name)
+        super().__init__(self._widget.menuAction(), name)
+        self._items = []
+
+
+class MenuBar(_MenuContainer):
+    def __init__(self, *args: object, **kwargs: object):
+        raise TypeError("cannot create 'MenuBar' instances")
+
+
+class ToolBar(_MenuContainer):
+    def __init__(self, name: str, /):
+        if menu(name) is not None:
+            raise RuntimeError("a ToolBar or menu with this name already exists, "
+                               "can't create another one (use toolbar() to create or retrieve)")
+        root = toolbar(name)
+        self._name = name
+        self._widget = root._widget
+        self._items = root._items
+
+
+# In hotkeys() display order, independent of which menu was accessed first.
 _sections = {
     "Nuke": ("File", "Edit", "Workspace", "Viewer", "Render", "Cache", "Help"),
+    "Properties": (), "Animation": ("File", "Edit", "Predefined"),
+    "Viewer": (), "Node Graph": (), "Pane": (), "Axis": ("File", "Snap"),
     "Nodes": ("Image", "Draw", "Time", "Channel", "Color", "Filter", "Keyer", "Merge",
               "Transform", "3D", "Deep", "Views", "MetaData", "ToolSets", "Other"),
-    "Pane": (), "Properties": (), "Animation": ("File", "Edit", "Predefined"),
-    "Viewer": (), "Node Graph": (), "Axis": ("File", "Snap"),
 }
 # Standard toolbar entries whose offline action is a simple node creation.
 _node_commands = {
@@ -203,15 +244,31 @@ _menus: dict[str, Menu] = {}
 
 
 def menu(name: str) -> Menu | None:
+    return toolbar(name, create=False)
+
+
+@overload
+def toolbar(name: str, create: Literal[True] = True) -> Menu: ...
+
+
+@overload
+def toolbar(name: str, create: bool) -> Menu | None: ...
+
+
+def toolbar(name: str, create: bool = True) -> Menu | None:
     if not _runtime.gui:
         raise RuntimeError("not in GUI mode")
-    if name not in _sections:
-        return None
+    if not isinstance(name, str):
+        raise TypeError("expected a string for the menu name")
+    if not isinstance(create, bool):
+        raise TypeError(f"toolbar() argument 2 must be bool, not {type(create).__name__}")
+    if not create and name not in _sections:
+        return _menus.get(name)
     if _runtime.major < 16:
         raise NotImplementedError("Qt menus for the Nuke 15 / PySide2 profile are unavailable")
     if name not in _menus:
         root = Menu(name)
-        for section in _sections[name]:
+        for section in _sections.get(name, ()):
             submenu = root.addMenu(section)
             if name == "Nodes":
                 for label, shortcut in _node_commands.get(section, ()):
@@ -219,3 +276,21 @@ def menu(name: str) -> Menu | None:
                     submenu.addCommand(label, f'nuke.createNode("{node_class}")', shortcut)
         _menus[name] = root
     return _menus[name]
+
+
+def hotkeys() -> str:
+    """Format the current built-in menu trees in Nuke's display order."""
+    lines: list[str] = []
+
+    def append(item: MenuItem, indent: str) -> None:
+        shortcut = item.shortcut()
+        label = item.name().replace("&", "")
+        lines.append(indent + label + ("\t" + shortcut if shortcut else ""))
+        if isinstance(item, Menu) and item._items:
+            for child in item._items:
+                append(child, indent + "    ")
+            lines.append("")
+
+    for name in _sections:
+        append(toolbar(name), " ")
+    return "\n".join(lines) + "\n"

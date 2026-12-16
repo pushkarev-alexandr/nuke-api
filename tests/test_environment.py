@@ -134,6 +134,85 @@ class EnvironmentTests(unittest.TestCase):
         """, mode="GUI")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_terminal_hotkeys(self):
+        result = run_python("""
+            import nuke, sys
+            try:
+                nuke.hotkeys()
+            except RuntimeError as exc:
+                assert str(exc) == "not in GUI mode"
+            else:
+                raise AssertionError("expected GUI guard")
+            assert "PySide6" not in sys.modules
+        """)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(importlib.util.find_spec("PySide6"), "PySide6 required")
+    def test_gui_toolbars(self):
+        for version in ("16.0v7", "17.1v3"):
+            with self.subTest(version=version):
+                result = run_python("""
+                    import nuke
+                    nodes = nuke.toolbar("Nodes", create=False)
+                    assert isinstance(nodes, nuke.Menu) and nodes is nuke.menu("Nodes")
+                    assert nodes.findItem("Filter/Blur").shortcut() == "B"
+                    assert nuke.toolbar("Studio", False) is None
+                    assert nuke.menu("Studio") is None
+                    studio = nuke.toolbar("Studio")
+                    assert type(studio) is nuke.Menu and studio is nuke.menu("Studio")
+                    tools = nuke.ToolBar("Tools")
+                    assert tools.name() == "Tools"
+                    entry = tools.addCommand("Sub/Test", "pass")
+                    assert nuke.toolbar("Tools", False).findItem("Sub/Test") is entry
+                    assert nuke.menu("Tools").removeItem("Sub/Test")
+                    assert tools.findItem("Sub/Test") is None
+                    for name in ("Nodes", "Studio", "Tools"):
+                        try:
+                            nuke.ToolBar(name)
+                        except RuntimeError as exc:
+                            assert "already exists" in str(exc)
+                        else:
+                            raise AssertionError("duplicate toolbar")
+                    nuke.scriptClear()
+                    assert nuke.toolbar("Studio") is studio
+                """, mode="GUI", version=version)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(importlib.util.find_spec("PySide6"), "PySide6 required")
+    def test_gui_actions_and_hotkeys(self):
+        result = run_python(r"""
+            import nuke
+            from PySide6.QtGui import QAction
+
+            keys = nuke.hotkeys()
+            assert keys.startswith(" Nuke\n") and "         Blur\tB\n" in keys
+            nuke.toolbar("Custom").addCommand("Standalone", "pass", "F6")
+            assert nuke.hotkeys() == keys
+            studio = nuke.menu("Nuke").addMenu("Studio")
+            action = QAction("&Render")
+            calls = []
+            action.triggered.connect(lambda: calls.append(1))
+            assert studio.addAction(action) is True
+            item = studio.findItem("Render")
+            assert item.action() is action and item.name() == "&Render"
+            item.invoke()
+            action.trigger()
+            assert calls == [1, 1]
+            action.setShortcut("Ctrl+Alt+7")
+            item.setEnabled(False)
+            assert studio.updateMenuItems() is None
+            assert not action.isEnabled() and item.shortcut() == "Ctrl+Alt+7"
+            studio.addSeparator()
+            studio.addCommand("More/No shortcut", "pass")
+            assert ("     Studio\n         Render\tCtrl+Alt+7\n         \n"
+                    "         More\n             No shortcut\n\n\n") in nuke.hotkeys()
+            item.setShortcut("F8")
+            assert "Render\tF8\n" in nuke.hotkeys()
+            assert studio.removeItem("Render") and "Render\tF8\n" not in nuke.hotkeys()
+            assert nuke.menu("Nuke").removeItem("Studio") and nuke.hotkeys() == keys
+        """, mode="GUI")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_viewer_window(self):
         result = run_python("""
             import nuke

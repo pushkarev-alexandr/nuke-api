@@ -77,7 +77,10 @@ from ._plugins import (
     PLUGIN_EXT as PLUGIN_EXT, pluginPath as pluginPath, pluginAddPath as pluginAddPath,
     pluginAppendPath as pluginAppendPath, pluginExists as pluginExists, plugins as plugins,
 )
-from ._menu import Menu as Menu, MenuItem as MenuItem, menu as menu
+from ._menu import (
+    Menu as Menu, MenuBar as MenuBar, MenuItem as MenuItem, ToolBar as ToolBar,
+    hotkeys as hotkeys, menu as menu, toolbar as toolbar,
+)
 from ._panel import Panel as Panel
 from ._filename import REPLACE as REPLACE, filename as filename
 from ._execute import execute as execute

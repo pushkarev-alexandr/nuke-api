@@ -9,6 +9,12 @@ assert_type(nuke.pluginAppendPath("icons"), None)
 assert_type(nuke.pluginExists("tool"), bool)
 assert_type(nuke.plugins(nuke.ALL | nuke.NODIR, "*.py"), list[str])
 
+assert_type(nuke.toolbar("Nodes"), nuke.Menu)
+assert_type(nuke.toolbar("Studio", create=False), nuke.Menu | None)
+assert_type(nuke.hotkeys(), str)
+assert_type(nuke.ToolBar("Studio").addMenu("Tools"), nuke.Menu)
+assert_type(nuke.toolbar("Nodes").updateMenuItems(), None)
+
 assert_type(nuke.toNode("preferences"), nuke.Node)
 
 read = nuke.nodes.Read()
