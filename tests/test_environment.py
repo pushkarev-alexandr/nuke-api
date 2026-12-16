@@ -15,6 +15,62 @@ def run_python(script, *, version="17.1v3", mode="terminal"):
 
 
 class EnvironmentTests(unittest.TestCase):
+    def test_plugin_environment(self):
+        result = run_python(r"""
+            import os, sys
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+
+            with TemporaryDirectory() as temp:
+                user, studio, tools = [Path(temp) / name for name in ("user", "studio tools", "extra")]
+                for directory in (user, studio, tools):
+                    directory.mkdir()
+                    for script in ("init.py", "menu.py"):
+                        (directory / script).write_text("raise AssertionError('unexpected startup')")
+                (studio / "offline_probe.py").write_text("source = 'studio'")
+                (tools / "offline_probe.py").write_text("source = 'tools'")
+                os.environ["NUKE_USER_DIR"] = str(user)
+                os.environ["NUKE_PATH"] = os.pathsep.join([str(studio), "", str(tools), str(studio)])
+                import nukescripts, nuke
+                expected = [path.as_posix() for path in (user, studio, tools)]
+                assert nuke.pluginPath()[:3] == sys.path[:3] == expected
+                assert nuke.pluginPath().count(studio.as_posix()) == 1
+                os.environ.pop("NUKE_PATH")
+                assert nuke.pluginExists("offline_probe")
+                assert "offline_probe" not in sys.modules
+                import offline_probe
+                assert offline_probe.source == "studio"
+                assert "tkinter" not in sys.modules
+        """)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(importlib.util.find_spec("PySide6"), "PySide6 required")
+    def test_plugin_icons(self):
+        result = run_python("""
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+            import nuke
+            from PySide6.QtGui import QImage, QColor
+
+            with TemporaryDirectory() as temp:
+                for color in ("red", "blue"):
+                    directory = Path(temp) / color
+                    directory.mkdir()
+                    image = QImage(8, 8, QImage.Format.Format_RGB32)
+                    image.fill(QColor(color))
+                    assert image.save(str(directory / "OfflineIcon.png"))
+                    nuke.pluginAddPath(directory.as_posix(), addToSysPath=False)
+                menu = nuke.menu("Nuke").addMenu("Studio", icon="OfflineIcon.png")
+                item = menu.addCommand("OfflineIcon", "pass")
+                for entry in (menu, item):
+                    assert entry.icon() == "OfflineIcon.png"
+                    assert entry.action().icon().pixmap(8).toImage().pixelColor(0, 0) == QColor("blue")
+                nuke.pluginAddPath((Path(temp) / "red").as_posix())
+                item.setIcon("OfflineIcon.png")
+                assert item.action().icon().pixmap(8).toImage().pixelColor(0, 0) == QColor("red")
+        """, mode="GUI")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_tprint_uses_original_stderr(self):
         result = run_python("""
             import contextlib
@@ -284,6 +340,10 @@ class EnvironmentTests(unittest.TestCase):
                 os.environ["ProgramW6432"] = temp
                 with patch("sys.platform", "win32"):
                     import nukescripts, nuke
+                if nuke.NUKE_VERSION_STRING in versions:
+                    plugins = root / ("Nuke" + nuke.NUKE_VERSION_STRING) / "plugins"
+                    assert nuke.pluginPath()[-1] == plugins.as_posix()
+                    assert (plugins / "icons").as_posix() not in nuke.pluginPath()
                 print(nuke.NUKE_VERSION_STRING)
         """
         for versions, expected in [([], "17.1v3"), (["18.0v1"], "17.1v3"),

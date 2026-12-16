@@ -3,6 +3,12 @@ from typing import assert_type
 
 import nuke
 
+assert_type(nuke.pluginPath(), list[str])
+assert_type(nuke.pluginAddPath(["tools"], addToSysPath=False), None)
+assert_type(nuke.pluginAppendPath("icons"), None)
+assert_type(nuke.pluginExists("tool"), bool)
+assert_type(nuke.plugins(nuke.ALL | nuke.NODIR, "*.py"), list[str])
+
 assert_type(nuke.toNode("preferences"), nuke.Node)
 
 read = nuke.nodes.Read()

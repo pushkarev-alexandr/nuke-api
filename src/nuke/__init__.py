@@ -72,6 +72,11 @@ from ._knobs import (
     Vec2_Knob as Vec2_Knob, WH_Knob as WH_Knob,
 )
 from ._tcl import tcl as tcl
+from ._plugins import (
+    ALL as ALL, NODIR as NODIR, REGISTERED as REGISTERED, NOREADERWRITER as NOREADERWRITER,
+    PLUGIN_EXT as PLUGIN_EXT, pluginPath as pluginPath, pluginAddPath as pluginAddPath,
+    pluginAppendPath as pluginAppendPath, pluginExists as pluginExists, plugins as plugins,
+)
 from ._menu import Menu as Menu, MenuItem as MenuItem, menu as menu
 from ._panel import Panel as Panel
 from ._filename import REPLACE as REPLACE, filename as filename

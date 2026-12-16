@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from . import _runtime
+from ._plugins import icon_path
 
 if TYPE_CHECKING:
     from PySide6.QtGui import QAction
@@ -35,7 +36,7 @@ class MenuItem:
     def setIcon(self, icon: str) -> None:
         from PySide6.QtGui import QIcon
         self._icon = icon
-        self._action.setIcon(QIcon(icon))
+        self._action.setIcon(QIcon(icon_path(icon)))
 
     def shortcut(self) -> str:
         from PySide6.QtGui import QKeySequence

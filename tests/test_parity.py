@@ -4,6 +4,7 @@ import io
 import json
 import shutil
 import subprocess
+import sys
 import unittest
 from tempfile import TemporaryDirectory
 from pathlib import Path
@@ -19,6 +20,69 @@ def menu_digest(items):
 class ReferenceBehavior(unittest.TestCase):
     def setUp(self):
         nuke.scriptClear()
+
+    def test_plugin_paths(self):
+        original = nuke.pluginPath()
+        nuke.pluginPath().clear()
+        self.assertEqual(nuke.pluginPath(), original)
+        with TemporaryDirectory(prefix="plugin paths ") as temp:
+            a, b, c, d = [(Path(temp) / name).as_posix() for name in "abcd"]
+            self.addCleanup(sys.path.__setitem__, slice(None), sys.path.copy())
+            self.assertIsNone(nuke.pluginAddPath([a + "/", "", b]))
+            self.assertEqual(nuke.pluginPath(), [b, a, *original])
+            self.assertEqual(sys.path[:2], [a, b])
+            self.assertIsNone(nuke.pluginAppendPath((b, c)))
+            self.assertEqual(nuke.pluginPath(), [b, a, *original, c])
+            self.assertEqual(sys.path[-1], c)
+            nuke.pluginAddPath(c)
+            self.assertEqual(sys.path[-1], c)
+            nuke.pluginAppendPath(d, addToSysPath=False)
+            nuke.pluginAddPath(d)
+            self.assertNotIn(d, sys.path)
+            nuke.scriptClear()
+            self.assertEqual(nuke.pluginPath(), [d, c, b, a, *original])
+            self.assertEqual(nuke.tcl("lindex [plugin_path] 0"), d)
+            self.assertIsNone(nuke.tcl("plugin_addpath", a, b))
+            self.assertEqual(nuke.pluginPath()[:2], [a, b])
+            self.assertIsNone(nuke.tcl("plugin_appendpath", a + "/extra"))
+            self.assertEqual(nuke.pluginPath()[-1], a + "/extra")
+            self.assertNotIn(a + "/extra", sys.path)
+
+    def test_plugin_discovery(self):
+        self.assertEqual((nuke.ALL, nuke.NODIR, nuke.REGISTERED, nuke.NOREADERWRITER), (1, 2, 4, 8))
+        with TemporaryDirectory(prefix="plugin files ") as temp:
+            a, b = Path(temp) / "a", Path(temp) / "b"
+            a.mkdir()
+            b.mkdir()
+            files = ["ParityTool A.py", "ParityToolB.tcl", "ParityToolC.gizmo",
+                     "ParityToolD.png", "ParityToolReader.py", "ParityToolE." + nuke.PLUGIN_EXT]
+            for name in files:
+                (a / name).touch()
+            (b / files[0]).touch()
+            nuke.pluginAddPath([a.as_posix(), b.as_posix()], addToSysPath=False)
+            pattern = "ParityTool*"
+            flags = nuke.ALL | nuke.NODIR
+            self.assertEqual(nuke.plugins(0, pattern), [])
+            self.assertEqual(nuke.plugins(flags, pattern), sorted(files))
+            self.assertEqual(nuke.plugins(flags | nuke.NOREADERWRITER, pattern),
+                             sorted(set(files) - {"ParityToolReader.py"}))
+            self.assertEqual(nuke.plugins(flags, "ParityTool*.py", "ParityTool*.tcl"),
+                             ["ParityTool A.py", "ParityToolB.tcl", "ParityToolReader.py"])
+            self.assertIn("Blur", nuke.plugins(nuke.REGISTERED, pattern))
+            self.assertEqual(nuke.plugins(nuke.ALL, "ParityTool A.py"),
+                             [(root / files[0]).as_posix() for root in (a, b)])
+            self.assertTrue(nuke.pluginExists("ParityTool A"))
+            self.assertEqual(nuke.plugins(0, pattern), [(b / files[0]).as_posix()])
+            self.assertTrue(nuke.pluginExists((a / "ParityToolB").as_posix()))
+            self.assertTrue(nuke.pluginExists("ParityToolC"))
+            self.assertTrue(nuke.pluginExists("ParityToolE"))
+            self.assertFalse(nuke.pluginExists("ParityToolD"))
+            self.assertTrue(nuke.pluginExists("ParityToolD.png"))
+            self.assertFalse(nuke.pluginExists("ParityToolMissing"))
+            self.assertEqual(nuke.tcl("plugin_exists", "ParityToolC"), "1")
+            self.assertEqual(nuke.tcl("plugin_exists", "ParityToolMissing"), "0")
+            self.assertEqual(nuke.tcl("llength [plugins -all -nodir {ParityTool A.py}]"), "2")
+            self.assertEqual(nuke.tcl("lindex [plugins -n {ParityTool A.py}] 0"), files[0])
 
     @unittest.skipIf(nuke.GUI, "terminal behavior")
     def test_terminal_menu(self):

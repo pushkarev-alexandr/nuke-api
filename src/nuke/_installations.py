@@ -5,7 +5,8 @@ import sys
 from pathlib import Path
 
 
-def newest_installed(branches: set[str]) -> str | None:
+def installed_builds(branches: set[str]) -> dict[str, Path]:
+    """Map compatible versions to their executable directories, newest first."""
     if sys.platform == "win32":
         root = Path(os.environ.get("ProgramW6432") or os.environ.get("ProgramFiles", r"C:\Program Files"))
     elif sys.platform == "darwin":
@@ -33,5 +34,5 @@ def newest_installed(branches: set[str]) -> str | None:
         else:
             binary = directory / executable
         if binary.is_file():
-            builds[tuple(map(int, match.groups()))] = version
-    return builds[max(builds)] if builds else None
+            builds[tuple(map(int, match.groups()))] = (version, binary.parent)
+    return dict(builds[key] for key in sorted(builds, reverse=True))

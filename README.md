@@ -309,6 +309,42 @@ ViewerProcess supports registering, listing and unregistering process names.
 Pixel display, GPU process execution, automatic playback and 3D interaction
 are outside the offline implementation.
 
+## Plug-in paths and discovery
+
+On first import, `nuke.pluginPath()` starts with `NUKE_USER_DIR` (default
+`~/.nuke`), then the directories in `NUKE_PATH` and the system plug-in
+directory for the selected major.minor version. Separate `NUKE_PATH` entries
+with `;` on Windows or `:` on Linux and macOS. If the selected build is
+installed, the search also includes its plug-in directories and, in GUI mode,
+its icons. The installation's main plug-in directory goes at the end of
+`sys.path` so the offline `nukescripts` package keeps precedence.
+
+```python
+import nuke
+
+nuke.pluginAddPath("./studio/python")
+nuke.pluginAppendPath("./studio/icons", addToSysPath=False)
+print(nuke.pluginPath())
+print(nuke.pluginExists("studio_tools"))
+print(nuke.plugins(nuke.ALL | nuke.NODIR, "*.py", "*.gizmo"))
+```
+
+`pluginAddPath()` moves a directory to the front. `pluginAppendPath()` leaves
+existing entries in place. Both accept a string, list or tuple and update
+`sys.path` for newly registered directories unless `addToSysPath=False`.
+`scriptClear()` preserves the search path. The Tcl commands `plugin_path`,
+`plugin_addpath`, `plugin_appendpath`, `plugin_exists` and `plugins` share
+the same search state. Tcl path changes leave `sys.path` alone.
+
+`pluginExists()` checks a filename or tries the platform plug-in extension,
+`.py`, `.tcl` and `.gizmo` for a bare name. By default, `plugins()` lists
+files found by successful lookups. `ALL` scans directory entries without
+recursion, `NODIR` returns unique names, `NOREADERWRITER` filters reader
+and writer filenames, and `REGISTERED` includes the node classes supported
+by the offline graph. Menu icons resolve in search order when assigned.
+Discovery does not run `init.py` or `menu.py`, load native libraries or
+create node classes from gizmos.
+
 ## Menus
 
 In GUI mode on Nuke 16 and 17 profiles, `nuke.menu(name)` returns a persistent

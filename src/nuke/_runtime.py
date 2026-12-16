@@ -7,7 +7,7 @@ import warnings
 from importlib.resources import files
 from pathlib import Path
 
-from ._installations import newest_installed
+from ._installations import installed_builds
 
 
 def _data(name: str) -> dict:
@@ -15,12 +15,12 @@ def _data(name: str) -> dict:
 
 
 _profiles = _data("profiles.json")
+_installed = installed_builds({v.split("v")[0] for v in _profiles})
 # The shipped releases are ordered from newest to oldest.
 if "NUKE_API_VERSION" in os.environ:
     _requested = os.environ["NUKE_API_VERSION"].strip()
 else:
-    _branches = {v.split("v")[0] for v in _profiles}
-    _requested = newest_installed(_branches) or next(iter(_profiles))
+    _requested = next(iter(_installed or _profiles))
 _full_build = re.fullmatch(r"([0-9]+\.[0-9]+)v[1-9][0-9]*", _requested)
 _branch = _full_build[1] if _full_build else _requested
 _reference = next((v for v in _profiles if _branch in
@@ -28,6 +28,8 @@ _reference = next((v for v in _profiles if _branch in
 if _reference is None:
     raise ValueError(f"Unsupported NUKE_API_VERSION {_requested!r}. Available: {', '.join(_profiles)}")
 version = _requested if _full_build else _reference
+install_dir = _installed.get(version)
+user_dir = Path(os.environ.get("NUKE_USER_DIR") or Path.home() / ".nuke")
 if version in _profiles:
     _reference = version
 else:

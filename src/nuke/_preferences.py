@@ -1,7 +1,6 @@
 """Read a process-local preference snapshot without evaluating NK or Qt data."""
 from __future__ import annotations
 
-import os
 import re
 from collections.abc import Iterator
 from pathlib import Path
@@ -172,7 +171,7 @@ def load() -> list[knobs.Knob]:
         knob.setValue(schema["uiDefaults"].get(name, default))
         fields[name] = knob
 
-    directory = Path(os.environ["NUKE_USER_DIR"]) if os.environ.get("NUKE_USER_DIR") else Path.home() / ".nuke"
+    directory = profile.user_dir
     for name, value in _ini_values(_read(directory / "uistate.ini")):
         if name not in fields:
             fields[name] = _scalar(name, value)

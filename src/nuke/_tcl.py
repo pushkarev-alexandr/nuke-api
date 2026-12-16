@@ -7,6 +7,7 @@ from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from . import _graph as graph
+from . import _plugins
 from ._knobs import Double_Knob, EvalString_Knob, File_Knob, Knob
 
 if TYPE_CHECKING:
@@ -120,18 +121,45 @@ def _interpreter() -> Tk:
         raise RuntimeError("Tcl support requires Python with tkinter (Tcl/Tk)") from exc
     interp = Tcl()
     interp.tk.wantobjects(False)
+
+    def path_list(paths: list[str]) -> str:
+        return "\n".join(interp.tk.call("list", path) for path in paths)
+
+    def plugins(*args: str) -> str:
+        flags = 0
+        options = {"-a": _plugins.ALL, "-all": _plugins.ALL,
+                   "-n": _plugins.NODIR, "-nodir": _plugins.NODIR,
+                   "-an": _plugins.ALL | _plugins.NODIR, "-na": _plugins.ALL | _plugins.NODIR}
+        while args and args[0].startswith("-"):
+            option, args = args[0], args[1:]
+            if option == "--":
+                break
+            if option not in options:
+                raise ValueError("usage: plugins ?-all? ?-nodir? ?--? ?pattern...?")
+            flags |= options[option]
+        files = sorted(_plugins.matching_files(flags, args))
+        if flags & _plugins.NODIR:
+            return interp.tk.call("list", *(path.rsplit("/", 1)[-1] for path in files))
+        return path_list(files)
+
     commands = {
         "knob": _read_write, "value": _value, "exists": _exists, "input": _input,
         "class": lambda name: _node(name).Class(), "node": lambda name: _handle(_node(name)),
         "full_name": lambda name: _node(name).fullName(), "nodes": _nodes,
         "selected_node": lambda: _handle(graph.selectedNode()),
         "selected_nodes": _selected_nodes, "frame": _frame, "getenv": _getenv,
+        "plugin_path": lambda: path_list(_plugins.pluginPath()),
+        "plugin_addpath": lambda *paths: _plugins.register(reversed(paths), append=False),
+        "plugin_appendpath": lambda *paths: _plugins.register(paths, append=True),
+        "plugin_exists": lambda name: str(int(_plugins.pluginExists(name))),
+        "plugins": plugins,
     }
 
     def wrap(command):
         def invoke(*args: str):
             try:
-                return command(*args)
+                result = command(*args)
+                return "" if result is None else result
             except (ValueError, TypeError, RuntimeError, IndexError, NameError) as exc:
                 # A bare Python exception crossing _tkinter loses its message.
                 return interp.tk.call("error", str(exc))
