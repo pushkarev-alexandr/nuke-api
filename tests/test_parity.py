@@ -1,5 +1,6 @@
 """The same assertions run under stock Nuke -t and the installed wheel."""
 import hashlib
+import io
 import json
 import shutil
 import subprocess
@@ -24,6 +25,17 @@ class ReferenceBehavior(unittest.TestCase):
         for name in ("Nuke", "Nodes", "Unknown"):
             with self.assertRaisesRegex(RuntimeError, "not in GUI mode"):
                 nuke.menu(name)
+
+    def test_tprint(self):
+        stream = io.StringIO()
+        self.assertIsNone(nuke.tprint(file=stream))
+        nuke.tprint("frame", 42, None, sep=" | ", end="!", file=stream)
+        nuke.tprint("a", "b", sep=None, end=None, file=stream)
+        self.assertEqual(stream.getvalue(), "\nframe | 42 | None!a b\n")
+        with self.assertRaises(AttributeError):
+            nuke.tprint("frame", file=None)
+        with self.assertRaises(TypeError):
+            nuke.tprint("frame", flush=True, file=stream)
 
     def test_node_frame_range_and_aspect(self):
         r = nuke.nodes.Read(first=1001, last=1050)

@@ -332,6 +332,13 @@ Built-in node commands run through the offline graph. The library does not load
 studio menu files, display a main menu bar, or emulate Nuke's undo groups,
 read-only contexts, and toolbar tags.
 
+## Terminal output
+
+`nuke.tprint("frame", 42)` writes `frame 42` followed by a newline to the
+original standard error stream in both terminal and GUI mode. Python's
+`redirect_stdout()` and `redirect_stderr()` leave this output unchanged.
+Use `file=` to target a text stream and `sep=` and `end=` to control formatting.
+
 ## PySide6
 
 For Nuke 16 and 17 profiles, install the `[gui]` extra and set `NUKE_API_MODE=GUI`. Importing the library on the main thread reuses an existing `QApplication` or creates one if needed. Your code controls when windows appear and when the event loop runs.

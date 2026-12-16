@@ -1,7 +1,8 @@
 """Qt ownership stays with the caller when an application already exists."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import sys
+from typing import TYPE_CHECKING, TextIO
 
 from ._exceptions import CancelledError
 
@@ -35,6 +36,15 @@ def _widgets():
         raise NotImplementedError("Qt dialogs for the Nuke 15 / PySide2 profile are unavailable")
     from PySide6 import QtWidgets
     return QtWidgets
+
+
+def tprint(*values: object, sep: str | None = " ", end: str | None = "\n",
+           file: TextIO | None = sys.__stderr__) -> None:
+    """Print to Nuke's terminal stream or an explicitly supplied text stream."""
+    if file is None:
+        # Unlike print(), Nuke treats an explicit None as a stream.
+        raise AttributeError("'NoneType' object has no attribute 'write'")
+    print(*values, sep=sep, end=end, file=file)
 
 
 def message(prompt: str) -> None:

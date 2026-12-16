@@ -47,7 +47,7 @@ from ._graph import (
     selectedNode as selectedNode, selectedNodes as selectedNodes, toNode as toNode, views as views,
 )
 from ._exceptions import CancelledError as CancelledError, ColorspaceLookupError as ColorspaceLookupError
-from ._gui import ask as ask, askWithCancel as askWithCancel, getInput as getInput, message as message
+from ._gui import ask as ask, askWithCancel as askWithCancel, getInput as getInput, message as message, tprint as tprint
 TO_SCRIPT, TO_VALUE, WRITE_USER_KNOB_DEFS, WRITE_ALL, WRITE_NON_DEFAULT_ONLY = 1, 2, 4, 8, 16
 
 from ._animation import AnimationCurve as AnimationCurve, AnimationKey as AnimationKey

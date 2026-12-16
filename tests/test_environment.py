@@ -15,6 +15,19 @@ def run_python(script, *, version="17.1v3", mode="terminal"):
 
 
 class EnvironmentTests(unittest.TestCase):
+    def test_tprint_uses_original_stderr(self):
+        result = run_python("""
+            import contextlib
+            import io
+            import nuke
+
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                nuke.tprint("frame", 42)
+        """)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr, "frame 42\n")
+
     @unittest.skipUnless(os.name == "nt", "Windows HOME initialization")
     def test_windows_home_at_import(self):
         for configured in (None, "D:/custom home"):
