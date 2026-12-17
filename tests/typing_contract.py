@@ -3,6 +3,13 @@ from typing import assert_type
 
 import nuke
 
+assert_type(nuke.env, nuke.GlobalsEnvironment)
+assert_type(nuke.env["gui"], bool)
+assert_type(nuke.env["threads"], int)
+assert_type(nuke.env["ExecutablePath"], str)
+assert_type(nuke.env.has_key("WIN32"), bool)
+assert_type(nuke.env.keys(), list[str])
+
 assert_type(nuke.pluginPath(), list[str])
 assert_type(nuke.pluginAddPath(["tools"], addToSysPath=False), None)
 assert_type(nuke.pluginAppendPath("icons"), None)

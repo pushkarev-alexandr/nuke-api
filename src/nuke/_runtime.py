@@ -41,12 +41,20 @@ _mode = os.environ.get("NUKE_API_MODE", "terminal").strip().lower()
 if _mode not in {"gui", "terminal"}:
     raise ValueError("NUKE_API_MODE must be GUI or terminal")
 gui = _mode == "gui"
+edition = os.environ.get("NUKE_API_EDITION", "nuke").strip().lower()
+if edition not in {"nuke", "nukex"}:
+    raise ValueError("NUKE_API_EDITION must be Nuke or NukeX")
 
 if gui and major >= 16:
     from ._gui import application
     application()
 
 _schema = _profiles[_reference]
+vfx_reference_platform: int | None = _schema.get("vfx_reference_platform")
+# Dates and internal build numbers must match the exact patch, even for aliases.
+_build = _data("builds.json").get(version, {})
+version_date: str = _build.get("date", "")
+version_phase_number: int = _build.get("phase_number", 0)
 live_file_frame: bool = _schema["live_file_frame"]
 legacy_array_api: bool = _schema["legacy_array_api"]
 knobs = _data("knobs.json")

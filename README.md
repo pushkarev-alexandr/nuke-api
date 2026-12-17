@@ -52,6 +52,7 @@ If you use uv, `uv add --dev ../nuke-api` records the local development dependen
 | --- | --- | --- |
 | `NUKE_API_VERSION` | `15.1v10`, `16.0v7`, `17.0v5`, `17.1v3` | Newest compatible local installation, then `17.1v3` |
 | `NUKE_API_MODE` | `terminal`, `GUI` | `terminal` |
+| `NUKE_API_EDITION` | `Nuke`, `NukeX` | `Nuke` |
 
 On the first import of `nuke` or `nukescripts`, the library looks for Nuke installations in Program Files on Windows, `/Applications` on macOS, or `/usr/local` on Linux. It selects the newest installed build whose major and minor version match a tested profile. If none is found, it uses the newest bundled profile. Read `nuke.NUKE_VERSION_STRING` to see the result.
 
@@ -73,6 +74,26 @@ assert nuke.NUKE_VERSION_MAJOR == 16
 assert nuke.NUKE_VERSION_STRING == "16.0v7"
 assert nuke.GUI is nuke.env["gui"] is False
 ```
+
+### Global environment
+
+`nuke.env` is the single `nuke.GlobalsEnvironment` instance. It exposes 30 keys in the 15.1 and 16.0 profiles. Both 17.x profiles add `VFXReferencePlatform` with the integer value `2025`. Use `env.has_key(key)` or `env.get(key)` to check availability. The optional second argument to `get` must be a string. Direct iteration and `key in env` raise `TypeError`. The methods `keys()`, `values()` and `items()` return lists in key order.
+
+```python
+import nuke
+
+snapshot = dict(nuke.env)
+if nuke.env.has_key("VFXReferencePlatform"):
+    print(nuke.env["VFXReferencePlatform"])
+nuke.env["threads"] = 4
+assert nuke.tcl("set threads") == "4"
+```
+
+Only `threads` and `PluginsVerbose` accept writes. Tcl and Python share the thread count. The startup values `nuke.THREADS`, `nuke.NUM_CPUS` and `env["numCPUs"]` stay fixed. These settings describe simulated Nuke state and do not change Python's thread pool or load plug-ins.
+
+The default matches a standard `-t --safe` session with `interactive=True` and `gui=False`. Set `NUKE_API_EDITION=NukeX` before import for `env["nukex"] == True` in either mode. Other product flags remain false. Paths use the detected installation or the expected location for the requested version, which may not exist.
+
+The Windows reference captures for `15.1v10`, `16.0v7`, `17.0v2` and `17.1v2` supply the exact build date and internal number in [builds.json](src/nuke/data/builds.json). For builds without a capture, including `17.0v5` and `17.1v3`, `NukeVersionDate` is `""` and `NukeVersionPhaseNumber` is `0`. The requested version string and release number still identify the selected patch.
 
 ## Debugging in VS Code
 

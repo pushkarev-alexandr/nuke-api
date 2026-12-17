@@ -17,6 +17,101 @@ def menu_digest(items):
     return hashlib.sha256("\n".join(items).encode("utf-8")).hexdigest()
 
 
+class EnvironmentBehavior(unittest.TestCase):
+    def test_environment_contents(self):
+        env = nuke.env
+        self.assertIs(type(env), nuke.GlobalsEnvironment)
+        self.assertNotIsInstance(env, dict)
+        flags = {"64bit", "ExternalPython", "LINUX", "MACOS", "PluginsVerbose", "WIN32",
+                 "assist", "gui", "hiero", "hieroNuke", "hieroStudio", "indie", "interactive",
+                 "nc", "nukex", "ple", "studio"}
+        expected = {
+            "ARCHITECTURE", "ExecutablePath", "NukeLibraryPath", "NukeVersionDate",
+            "NukeVersionMajor", "NukeVersionMinor", "NukeVersionPhase", "NukeVersionPhaseNumber",
+            "NukeVersionRelease", "NukeVersionString", "PluginExtension", "numCPUs", "threads",
+        } | flags
+        if nuke.NUKE_VERSION_MAJOR == 17:
+            expected.add("VFXReferencePlatform")
+            self.assertEqual(env["VFXReferencePlatform"], 2025)
+        self.assertEqual(env.keys(), sorted(expected))
+        self.assertEqual(len(env), len(expected))
+        self.assertEqual(env.items(), [(k, env[k]) for k in sorted(expected)])
+        self.assertEqual(env.values(), [env[k] for k in sorted(expected)])
+        self.assertEqual(repr(env), repr(dict(env)))
+        for key in flags:
+            self.assertIs(type(env[key]), bool, key)
+        self.assertIs(env["gui"], nuke.GUI)
+        self.assertIs(env["interactive"], nuke.INTERACTIVE)
+        self.assertTrue(env["interactive"])
+        self.assertEqual(env["numCPUs"], nuke.NUM_CPUS)
+        self.assertEqual(env["threads"], nuke.THREADS)
+        self.assertEqual(env["ExecutablePath"], nuke.EXE_PATH)
+        self.assertEqual(env["PluginExtension"], nuke.PLUGIN_EXT)
+        self.assertIsNone(env["NukeVersionPhase"])
+        self.assertEqual(nuke.NUKE_VERSION_PHASE, "")
+        self.assertEqual(env["NukeVersionPhaseNumber"], nuke.NUKE_VERSION_PHASENUMBER)
+        self.assertEqual(env["NukeVersionDate"], nuke.NUKE_VERSION_DATE)
+        self.assertEqual(env["NukeVersionString"], nuke.NUKE_VERSION_STRING)
+        if sys.platform == "win32":
+            self.assertTrue(env["WIN32"])
+            self.assertFalse(env["MACOS"] or env["LINUX"])
+            branch = f"{nuke.NUKE_VERSION_MAJOR}.{nuke.NUKE_VERSION_MINOR}"
+            self.assertTrue(nuke.EXE_PATH.endswith(f"/Nuke{branch}.exe"))
+            self.assertEqual(env["NukeLibraryPath"], nuke.EXE_PATH.rsplit("/", 1)[0]
+                             + f"/nuke-{branch}.{nuke.NUKE_VERSION_RELEASE}.dll")
+
+    def test_environment_access(self):
+        env = nuke.env
+        with self.assertRaisesRegex(RuntimeError, r"^already initialised\.$"):
+            nuke.GlobalsEnvironment()
+        self.assertTrue(env.has_key("gui"))
+        self.assertTrue(env.__contains__("gui"))
+        self.assertFalse(env.has_key("missing"))
+        self.assertIs(env.get("gui", "fallback"), nuke.GUI)
+        self.assertIsNone(env.get("NukeVersionPhase", "fallback"))
+        self.assertIsNone(env.get("missing"))
+        self.assertEqual(env.get("missing", "fallback"), "fallback")
+        with self.assertRaisesRegex(TypeError, "argument 2 must be str, not bool"):
+            env.get("gui", False)
+        with self.assertRaisesRegex(TypeError, "argument 1 must be str, not int"):
+            env.has_key(2)
+        with self.assertRaisesRegex(TypeError, "not iterable"):
+            "gui" in env
+        with self.assertRaises(TypeError):
+            list(env)
+        with self.assertRaises(AttributeError):
+            env.copy()
+        with self.assertRaisesRegex(KeyError, "key not found: missing"):
+            env["missing"]
+        with self.assertRaisesRegex(KeyError, "key not found: missing"):
+            env["missing"] = 1
+        with self.assertRaisesRegex(TypeError, "expected a string object, int found"):
+            env["NukeVersionString"] = 1
+        for key in env.keys():
+            if key not in {"threads", "PluginsVerbose"}:
+                with self.assertRaisesRegex(ValueError, "^read only variable$"):
+                    env[key] = env[key]
+
+    def test_environment_writes(self):
+        env = nuke.env
+        for key in ("threads", "PluginsVerbose"):
+            self.addCleanup(env.__setitem__, key, env[key])
+        initial = nuke.THREADS, env["numCPUs"]
+        for value in (1, 0, False, "False", "", None):
+            env["PluginsVerbose"] = value
+            self.assertIs(env["PluginsVerbose"], bool(value))
+        for value in (True, 0, -1, 3):
+            env["threads"] = value
+            self.assertIs(type(env["threads"]), int)
+            self.assertEqual(nuke.tcl("set threads"), str(int(value)))
+        self.assertEqual(nuke.tcl("set threads 2"), "2")
+        self.assertEqual(env["threads"], 2)
+        with self.assertRaisesRegex(RuntimeError, "variable must have integer value"):
+            nuke.tcl("set threads abc")
+        self.assertEqual(env["threads"], 2)
+        self.assertEqual((nuke.THREADS, env["numCPUs"]), initial)
+
+
 class ReferenceBehavior(unittest.TestCase):
     def setUp(self):
         nuke.scriptClear()

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from . import _graph as graph
 from . import _plugins
+from ._env import env
 from ._knobs import Array_Knob, EvalString_Knob, File_Knob, Knob
 
 if TYPE_CHECKING:
@@ -117,6 +118,40 @@ def _getenv(name: str, default: str | None = None) -> str:
     raise ValueError(f"${name}: undefined environment variable")
 
 
+def _init_globals(interp: Tk) -> None:
+    from tkinter import TclError
+
+    for key in ("gui", "interactive", "WIN32", "MACOS", "numCPUs"):
+        value = env[key]
+        interp.setvar(key, str(int(value)) if isinstance(value, bool) else str(value))
+    interp.setvar("plugin_ext", env["PluginExtension"])
+
+    # Only threads is linked live. The other globals are startup snapshots.
+    def link_threads() -> None:
+        interp.setvar("::threads", str(env["threads"]))
+        interp.tk.call("trace", "add", "variable", "::threads", "read write unset", "_nuke_threads")
+
+    def sync_threads(name: str, index: str, operation: str) -> None:
+        if operation == "unset":
+            link_threads()
+            return
+        try:
+            count = interp.tk.getint(interp.getvar("::threads"))
+            if not -(2**31) <= count < 2**31:
+                raise ValueError
+        except (ValueError, TclError):
+            interp.setvar("::threads", str(env["threads"]))
+            interp.tk.call("error", "variable must have integer value")
+            return
+        if operation == "write":
+            env["threads"] = count
+        elif count != env["threads"]:
+            interp.setvar("::threads", str(env["threads"]))
+
+    interp.tk.createcommand("_nuke_threads", sync_threads)
+    link_threads()
+
+
 @lru_cache(maxsize=1)
 def _interpreter() -> Tk:
     try:
@@ -125,6 +160,7 @@ def _interpreter() -> Tk:
         raise RuntimeError("Tcl support requires Python with tkinter (Tcl/Tk)") from exc
     interp = Tcl()
     interp.tk.wantobjects(False)
+    _init_globals(interp)
 
     def path_list(paths: list[str]) -> str:
         return "\n".join(interp.tk.call("list", path) for path in paths)

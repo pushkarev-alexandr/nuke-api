@@ -8,13 +8,52 @@ import unittest
 from pathlib import Path
 
 
-def run_python(script, *, version="17.1v3", mode="terminal"):
-    env = dict(os.environ, NUKE_API_VERSION=version, NUKE_API_MODE=mode, QT_QPA_PLATFORM="offscreen")
+def run_python(script, *, version="17.1v3", mode="terminal", edition="Nuke"):
+    env = dict(os.environ, NUKE_API_VERSION=version, NUKE_API_MODE=mode,
+               NUKE_API_EDITION=edition, QT_QPA_PLATFORM="offscreen")
     return subprocess.run([sys.executable, "-c", textwrap.dedent(script)], env=env,
                           text=True, capture_output=True, timeout=30)
 
 
 class EnvironmentTests(unittest.TestCase):
+    def test_environment_builds(self):
+        script = """
+            import nuke, os
+            version = os.environ["NUKE_API_VERSION"]
+            e = nuke.env
+            assert e['NukeVersionString'] == version
+            print(repr((e['NukeVersionDate'], e['NukeVersionPhaseNumber'])))
+            assert e.has_key('VFXReferencePlatform') == version.startswith('17.')
+            assert len(e) == (31 if version.startswith('17.') else 30)
+            assert e['ExecutablePath'].endswith(('.exe', version.split('v')[0]))
+            assert version.replace('v', '.') in e['NukeLibraryPath']
+            assert e['gui'] is False
+            assert e['interactive'] is True
+            assert e['nukex'] is True
+        """
+        for version, metadata in [
+            ("15.1v10", ("Oct 10 2025", 389583)), ("16.0v7", ("Nov 14 2025", 411728)),
+            ("17.0v2", ("Apr  8 2026", 494552)), ("17.1v2", ("Sep 22 2026", 596552)),
+            ("17.0v5", ("", 0)), ("17.1v3", ("", 0)), ("15.1v99", ("", 0)),
+        ]:
+            with self.subTest(version=version):
+                result = run_python(script, version=version, edition="NukeX")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), repr(metadata))
+
+    def test_environment_invalid_threads(self):
+        result = run_python("""
+            import nuke
+            try:
+                nuke.env['threads'] = '4'
+            except TypeError as exc:
+                assert str(exc) == "'str' object cannot be interpreted as an integer"
+                assert nuke.env['threads'] == -1
+            else:
+                raise AssertionError('accepted non-integer thread count')
+        """)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_plugin_environment(self):
         result = run_python(r"""
             import os, sys
@@ -449,6 +488,8 @@ class EnvironmentTests(unittest.TestCase):
                     import nukescripts, nuke
                 if nuke.NUKE_VERSION_STRING in versions:
                     plugins = root / ("Nuke" + nuke.NUKE_VERSION_STRING) / "plugins"
+                    exe = plugins.parent / ("Nuke" + nuke.NUKE_VERSION_STRING.split("v")[0] + ".exe")
+                    assert nuke.env["ExecutablePath"] == exe.as_posix()
                     assert nuke.pluginPath()[-1] == plugins.as_posix()
                     assert (plugins / "icons").as_posix() not in nuke.pluginPath()
                 print(nuke.NUKE_VERSION_STRING)
@@ -497,6 +538,9 @@ class EnvironmentTests(unittest.TestCase):
                 self.assertEqual(result.stdout.strip(), version + " " + menus[version[:2]]["initial"])
 
     def test_invalid_configuration(self):
+        result = run_python("import nuke", edition="unsupported")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("NUKE_API_EDITION", result.stderr)
         for version, mode, setting in [("99", "terminal", "NUKE_API_VERSION"),
                                        ("15.2v5", "terminal", "NUKE_API_VERSION"),
                                        ("15.1vX", "terminal", "NUKE_API_VERSION"),
@@ -535,6 +579,7 @@ class EnvironmentTests(unittest.TestCase):
             from PySide6.QtWidgets import QApplication, QDialog, QInputDialog, QMessageBox
             app = QApplication.instance()
             assert app is not None and nuke.GUI is nuke.env["gui"] is True
+            assert nuke.env["nukex"] is False
             assert not app.topLevelWidgets()
             class ToolDialog(QDialog):
                 pass

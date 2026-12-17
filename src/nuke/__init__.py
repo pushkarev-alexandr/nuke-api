@@ -5,6 +5,8 @@ from ._runtime import (
     minor as NUKE_VERSION_MINOR,
     release as NUKE_VERSION_RELEASE,
     version as NUKE_VERSION_STRING,
+    version_date as NUKE_VERSION_DATE,
+    version_phase_number as NUKE_VERSION_PHASENUMBER,
 )
 from . import callbacks as callbacks
 from .callbacks import (
@@ -88,13 +90,11 @@ from ._ranges import FrameRange as FrameRange, FrameRanges as FrameRanges
 
 MONITOR, VIEWER, INT8, INT16, LOG, FLOAT = range(6)
 
-env = {
-    "gui": GUI,
-    "NukeVersionMajor": NUKE_VERSION_MAJOR,
-    "NukeVersionMinor": NUKE_VERSION_MINOR,
-    "NukeVersionRelease": NUKE_VERSION_RELEASE,
-    "NukeVersionString": NUKE_VERSION_STRING,
-}
+from ._env import (
+    GlobalsEnvironment as GlobalsEnvironment, env as env, EXE_PATH as EXE_PATH,
+    INTERACTIVE as INTERACTIVE, NUM_CPUS as NUM_CPUS, THREADS as THREADS,
+    NUKE_VERSION_PHASE as NUKE_VERSION_PHASE,
+)
 
 from ._viewer import (
     Viewer as Viewer, ViewerProcess as ViewerProcess, ViewerWindow as ViewerWindow, activeViewer as activeViewer,

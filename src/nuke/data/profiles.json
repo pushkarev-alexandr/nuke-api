@@ -1,11 +1,13 @@
 {
   "17.1v3": {
+    "vfx_reference_platform": 2025,
     "live_file_frame": true,
     "legacy_array_api": false,
     "colors": "ocio-17.json",
     "overrides": {}
   },
   "17.0v5": {
+    "vfx_reference_platform": 2025,
     "live_file_frame": false,
     "legacy_array_api": true,
     "colors": "ocio-17.json",
