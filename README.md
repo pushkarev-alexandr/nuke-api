@@ -44,7 +44,7 @@ python -m pip install "../nuke-api[gui]"
 
 If you use uv, `uv add --dev ../nuke-api` records the local development dependency in `pyproject.toml`. Use `python -m pip install -e ../nuke-api` when editing the library alongside your scripts. Keep the dependency in your debugging environment. Inside Foundry Nuke, the same scripts import Nuke's own modules.
 
-`nuke.tcl()`, Tcl substitutions, and `createNode()` calls with a nonempty knob argument string require a Python installation with `tkinter`. The Windows Python installer lists this component as **tcl/tk and IDLE**. On Linux, your distribution may package it separately. The Tcl interpreter runs without a display.
+`nuke.tcl()`, Tcl substitutions, reading NK scripts, and `createNode()` calls with a nonempty knob argument string require a Python installation with `tkinter`. The Windows Python installer lists this component as **tcl/tk and IDLE**. On Linux, your distribution may package it separately. The Tcl interpreter runs without a display.
 
 ## Version and mode
 
@@ -175,6 +175,42 @@ Use `prefs["localCachePath"].evaluate()` to resolve the localization directory. 
 
 On Windows, the first import sets `HOME` to the user's home directory if the variable is missing. An existing `HOME` value takes precedence.
 
+## Reading Nuke scripts
+
+`nuke.scriptReadText(text)` adds nodes to the current group, applies Root
+settings and returns `None`. Existing nodes and their selection remain in
+place. New nodes can specify `selected true`. The node stack carries over
+between calls, so use `inputs 0` to start a disconnected branch.
+
+```python
+import nuke
+
+nuke.scriptReadText("""
+Read {inputs 0 name Plate file "shot 01/plate.%04d.exr"}
+Blur {name Soft size {3 7} xpos 80 ypos 120}
+""")
+soft = nuke.toNode("Soft")
+assert soft.input(0) == nuke.toNode("Plate")
+soft.selectOnly()
+last = nuke.nodePaste("effects.nk")
+```
+
+`nodePaste(path)` reads a UTF-8 file, ignores its Root settings and selects
+the pasted nodes. The selection before pasting supplies the initial inputs.
+For a connected chain, the paste inserts the chain below the selected node
+and reconnects its downstream consumers. The return value is the node at
+the top of the paste stack, or `None` if that slot is empty.
+
+Both functions read the node classes listed under [Verified behavior](#verified-behavior),
+including nested groups. They support knob assignments, common scalar
+`addUserKnob` declarations, explicit input counts, `push 0` and branches
+saved with `set N1 [stack 0]` and restored with `push $N1`. Unknown knobs
+and embedded Python callbacks are skipped. Unsupported commands and node
+classes raise `RuntimeError`. Earlier changes can remain after an error.
+The reader does not run arbitrary Tcl commands, load plug-ins or read the
+system clipboard. As with other graph operations, callbacks registered by
+your Python code can run.
+
 ## Node graph methods
 
 Use `dependencies()` for upstream inputs and `dependent()` for downstream
@@ -185,6 +221,15 @@ consumers. The offline graph tracks explicit input pipes (`nuke.INPUTS`).
 `xpos()`, `ypos()`, `setXpos()`, `setYpos()` and `setXYpos()` share the
 same coordinates as the Python and Tcl position knobs. Nodes without
 explicit positions get a simple horizontal layout on first position lookup.
+
+In terminal mode, `screenWidth()` and `screenHeight()` both return zero and
+`showControlPanel()` returns `None` without opening a window. In GUI mode,
+the size methods estimate DAG dimensions in pixels at 1:1 zoom using default
+Nuke 17.1 node sizes, plain label lines and the Dot scale preference.
+Custom fonts, rich text and dynamic autolabels can change the actual size
+in Nuke. On PySide6 profiles, `node.showControlPanel(forceFloat=False)`
+opens a modeless editor for the node's knobs. Both values of `forceFloat`
+use a floating dialog. Repeated calls bring the existing editor forward.
 
 `firstFrame()`, `lastFrame()` and `frameRange()` expose the output range.
 For example, a Reformat follows its Read input, including Read start-at and
@@ -509,7 +554,7 @@ The same comparison tests ran on Windows in Foundry Nuke **15.1v10, 16.0v7, 17.0
 
 Public API names and method behavior were checked against the Foundry reference. [Python API index](https://learn.foundry.com/nuke/developers/70/pythonreference/identifier-index.html) · [Node methods](https://learn.foundry.com/nuke/developers/70/pythonreference/nuke.Node-class.html)
 
-This release focuses on debugging script logic in memory. Rendering, pixel sampling, `.nk` file I/O, and the DAG user interface are outside its scope.
+This release focuses on debugging script logic in memory. Rendering, pixel sampling, writing `.nk` files, and the DAG user interface are outside its scope.
 
 `nuke.Tab_Knob` supports named tabs and groups on nodes and PythonPanel. In GUI panels, `TABBEGINGROUP` and `TABBEGINCLOSEDGROUP` start collapsible sections, and `TABENDGROUP` ends the current section.
 

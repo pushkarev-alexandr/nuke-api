@@ -23,6 +23,8 @@ _ALL_METADATA = object()
 
 
 class Node:
+    _control_panel: Any = None
+
     def __init__(self, node_class: str, name: str):
         self._class = node_class
         self._context_frame = 0 if node_class == "Root" else frame()
@@ -173,6 +175,34 @@ class Node:
     def height(self) -> int:
         return self.format().height()
 
+    def _screen_size(self) -> tuple[int, int]:
+        cls = self.Class()
+        if not profile.gui:
+            return 0, 0
+        if cls == "Dot":
+            size = round(12 * _preferences["dot_node_scale"].value())
+            return size, size
+        # Default Nuke 17.1 DAG at 1:1. Label rows are 13 px, rounded
+        # down to an even total height. Groups have an extra border.
+        height = {"Read": 67, "Constant": 67, "Blur": 33, "Copy": 33, "Group": 30}.get(cls, 20)
+        label = self.knob("label")
+        if label and label.value() and cls != "Root":
+            height += 13 * (1 + label.value().count("\n"))
+        return 80, height - height % 2
+
+    def screenWidth(self) -> int:
+        return self._screen_size()[0]
+
+    def screenHeight(self) -> int:
+        return self._screen_size()[1]
+
+    def showControlPanel(self, forceFloat: object = False) -> None:
+        self._require_attached()
+        if profile.gui:
+            from ._gui import show_control_panel
+            # There is no docking area in the offline GUI.
+            show_control_panel(self)
+
     def pixelAspect(self) -> float:
         return self.format().pixelAspect()
 
@@ -249,6 +279,8 @@ class Node:
     def addKnob(self, knob: knobs.Knob) -> None:
         self._attach_knob(knob)
         self._user_knobs.add(knob.name())
+        if self._control_panel is not None:
+            self._control_panel.populate()
 
     def _rename_knob(self, knob: knobs.Knob, name: str) -> None:
         self._require_attached()
@@ -270,6 +302,8 @@ class Node:
         del self._knobs[knob.name()]
         knob._owner = None
         knob._previous_owner = self
+        if self._control_panel is not None:
+            self._control_panel.populate()
 
     def _attach_knob(self, knob: knobs.Knob) -> None:
         self._require_attached()
@@ -500,6 +534,8 @@ class _Write(Node):
                 self._mov_codec_controls()
                 for key in ("mov64_color_primaries", "mov64_transfer_function"):
                     self._mov_color_control(key)
+            if self._control_panel is not None:
+                self._control_panel.populate()
         elif self._writer_format == "mov":
             key = knob.name()
             if key == "mov64_codec":
@@ -564,6 +600,7 @@ class Group(Node):
     def __init__(self, node_class: str, name: str):
         self._children: list[Node] = []
         self._selection: list[Node] = []
+        self._script_stack: list[Node | None] = []
         super().__init__(node_class, name)
 
 
@@ -768,6 +805,8 @@ def delete(node: Node | None, /) -> None:
         return
     node._deleting = True
     callbacks._emit("onDestroy", node)
+    if node._control_panel is not None:
+        node._control_panel.close()
     upstream = node.input(0)
     parent = node._parent
     if parent is None:
@@ -783,6 +822,7 @@ def delete(node: Node | None, /) -> None:
         _windows.pop(node, None)
     downstream = node.dependent()
     parent._children.remove(node)
+    parent._script_stack[:] = [item for item in parent._script_stack if item is not node]
     for child in downstream:
         for slot, source in list(child._inputs.items()):
             if source is node:
@@ -827,7 +867,7 @@ def _next_name(base: str, parent: Group) -> str:
     return f"{base}{number}"
 
 
-def _make_node(node_class: str, inputs=(), *, _user_create=False, **options: Any) -> Node:
+def _new_node(node_class: str) -> Node:
     parent = thisGroup()
     from ._viewer import Viewer
     node_type = {"Write": _Write, "Group": Group, "Viewer": Viewer}.get(node_class, Node)
@@ -838,6 +878,12 @@ def _make_node(node_class: str, inputs=(), *, _user_create=False, **options: Any
         used = {int(n["number"].value()) for n in parent.nodes() if n.Class() == "Input"}
         node["number"].setValue(next(i for i in range(len(used) + 1) if i not in used))
     parent._children.append(node)
+    return node
+
+
+def _make_node(node_class: str, inputs=(), *, _user_create=False, **options: Any) -> Node:
+    parent = thisGroup()
+    node = _new_node(node_class)
     node._callbacks_enabled = not _user_create
     callbacks._emit("onUserCreate" if _user_create else "onCreate", node)
     try:
@@ -857,8 +903,10 @@ def _make_node(node_class: str, inputs=(), *, _user_create=False, **options: Any
         parent._children.remove(node)
         node._attached = False
         raise
-    if node._attached and not _user_create:
-        callbacks._schedule_update(node)
+    if node._attached:
+        parent._script_stack.append(node)
+        if not _user_create:
+            callbacks._schedule_update(node)
     return node
 
 
@@ -942,6 +990,7 @@ def scriptClear() -> None:
     callbacks._emit("onDestroy", _root)
     for node in _root.nodes():
         delete(node)
+    _root._script_stack.clear()
     for key in ("onScriptLoad", "onScriptSave", "onScriptClose"):
         _root[key].setValue("")
     _root._frame = int(_root._frame != 0)

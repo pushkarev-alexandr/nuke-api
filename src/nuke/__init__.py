@@ -74,6 +74,7 @@ from ._knobs import (
     Vec2_Knob as Vec2_Knob, WH_Knob as WH_Knob,
 )
 from ._tcl import tcl as tcl
+from ._script import nodePaste as nodePaste, scriptReadText as scriptReadText
 from ._plugins import (
     ALL as ALL, NODIR as NODIR, REGISTERED as REGISTERED, NOREADERWRITER as NOREADERWRITER,
     PLUGIN_EXT as PLUGIN_EXT, pluginPath as pluginPath, pluginAddPath as pluginAddPath,

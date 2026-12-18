@@ -8,6 +8,7 @@ from ._exceptions import CancelledError
 
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QApplication
+    from ._graph import Node
 
 _app: QApplication | None = None
 
@@ -36,6 +37,52 @@ def _widgets():
         raise NotImplementedError("Qt dialogs for the Nuke 15 / PySide2 profile are unavailable")
     from PySide6 import QtWidgets
     return QtWidgets
+
+
+def show_control_panel(node: Node) -> None:
+    from ._knobs import Knob, PythonKnob, Tab_Knob
+
+    w = _widgets()
+    if node._control_panel is not None:
+        node._control_panel.raise_()
+        node._control_panel.activateWindow()
+        return
+
+    class ControlPanel(w.QDialog):
+        def populate(self):
+            content = w.QWidget()
+            form = w.QFormLayout(content)
+            for key, knob in node.knobs().items():
+                if key in ("selected", "xpos", "ypos") or isinstance(knob, PythonKnob):
+                    continue
+                title = knob.label() or key
+                if isinstance(knob, Tab_Knob):
+                    form.addRow(w.QLabel(title))
+                elif knob.visible():
+                    form.addRow(title, knob.makeWidget())
+            old = scroll.takeWidget()
+            if old is not None:
+                old.deleteLater()
+            scroll.setWidget(content)
+
+    dialog = ControlPanel()
+    dialog.setWindowTitle(node.name())
+    dialog.resize(460, 480)
+    scroll = w.QScrollArea()
+    scroll.setWidgetResizable(True)
+    w.QVBoxLayout(dialog).addWidget(scroll)
+
+    def finished(_result):
+        node._control_panel = None
+        dialog.deleteLater()
+
+    dialog.populate()
+    dialog.finished.connect(finished)
+    node._control_panel = dialog
+    dialog.show()
+    event = Knob("showPanel")
+    event._owner = node
+    node._notify_changed(event)
 
 
 def tprint(*values: object, sep: str | None = " ", end: str | None = "\n",

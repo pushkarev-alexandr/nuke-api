@@ -8,6 +8,7 @@ from urllib.parse import unquote
 
 from . import _knobs as knobs
 from . import _runtime as profile
+from ._nk import _records, _user_knob
 
 
 def _read(path: Path) -> str:
@@ -15,49 +16,6 @@ def _read(path: Path) -> str:
         return path.read_text(encoding="utf-8-sig", errors="replace")
     except OSError:
         return ""
-
-
-def _records(text: str) -> Iterator[list[str]]:
-    """Tokenize newline-delimited NK records, retaining nested braced words."""
-    record: list[str] = []
-    word: list[str] = []
-    depth = 0
-    quoted = started = False
-    chars = iter(text + "\n")
-    for ch in chars:
-        if ch == "\\":
-            following = next(chars, "")
-            if following == "\n":
-                word.append(" ")
-            elif depth or following not in '\\"{}[]$ ':
-                word.extend((ch, following))
-            else:
-                word.append(following)
-            started = True
-        elif depth:
-            if ch == "{":
-                depth += 1
-            if ch == "}":
-                depth -= 1
-            if depth:
-                word.append(ch)
-        elif ch == '"' and (quoted or not started):
-            quoted = not quoted
-            started = True
-        elif not quoted and not started and ch == "{":
-            depth = 1
-            started = True
-        elif not quoted and ch.isspace():
-            if started:
-                record.append("".join(word))
-                word.clear()
-                started = False
-            if ch == "\n" and record:
-                yield record
-                record = []
-        else:
-            word.append(ch)
-            started = True
 
 
 def _ini_values(text: str) -> Iterator[tuple[str, str]]:
@@ -129,26 +87,6 @@ def _apply(knob: knobs.Knob, text: str) -> None:
             knob.fromScript(text)
     except (ValueError, OverflowError):
         pass  # Keep the previous value for a malformed numeric setting.
-
-
-def _user_knob(declaration: str) -> knobs.Knob | None:
-    fields = next(_records(declaration), [])
-    if len(fields) < 2:
-        return None
-    kind, name, *options = fields
-
-    def option(key: str, default: str) -> str:
-        if key in options and options.index(key) + 1 < len(options):
-            return options[options.index(key) + 1]
-        return default
-
-    label = option("l", name)
-    if kind == "4":
-        return knobs.Enumeration_Knob(name, label, next(_records(option("M", "")), []))
-    types = {"1": knobs.String_Knob, "2": knobs.File_Knob, "3": knobs.Int_Knob,
-             "6": knobs.Boolean_Knob, "7": knobs.Double_Knob}
-    cls = types.get(kind)
-    return cls(name, label) if cls else None
 
 
 def load() -> list[knobs.Knob]:

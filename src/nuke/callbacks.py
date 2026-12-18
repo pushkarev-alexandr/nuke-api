@@ -92,13 +92,14 @@ def _dispatch(event):
 
 
 def _emit(event, node, knob=None, *, propagate=False):
+    from ._knobs import PythonKnob
     if event == "knobChanged" and _changing.get():
         return
     token = _changing.set(_changing.get() or event == "knobChanged")
     try:
         with _at(node, knob):
             script = node.knob(event)
-            if script is not None and script.value():
+            if isinstance(script, PythonKnob) and script.value():
                 import nuke
                 namespace = __main__.__dict__
                 namespace.setdefault("nuke", nuke)

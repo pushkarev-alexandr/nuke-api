@@ -16,6 +16,78 @@ def run_python(script, *, version="17.1v3", mode="terminal", edition="Nuke"):
 
 
 class EnvironmentTests(unittest.TestCase):
+    def test_offline_script_reader(self):
+        result = run_python(r'''
+            import nukescripts, nuke, sys
+            events = []
+            nuke.addOnCreate(lambda: events.append(nuke.thisNode().name()), nodeClass="Blur")
+            group = nuke.nodes.Group()
+            with group:
+                nuke.scriptReadText("""
+                    NoOp {name Source addUserKnob {1 tag l Tag} tag "shot 01"}
+                    Blur {
+                        name Soft
+                        size 9
+                        onCreate {events.append('untrusted')}
+                        knobChanged {events.append('changed')}
+                        onDestroy {events.append('destroyed')}
+                    }
+                """)
+                assert nuke.tcl("value", "Soft.size") == "9"
+                assert group.node("Source")["tag"].value() == "shot 01"
+                node = nuke.toNode("Soft")
+                assert node.input(0) is group.node("Source")
+                node.showControlPanel()
+                node["size"].setValue(12)
+                nuke.delete(node)
+                assert events == ["Soft"], events
+                try:
+                    nuke.scriptReadText("Group {}\nUnsupportedNode {}")
+                except RuntimeError:
+                    pass
+                else:
+                    raise AssertionError("unsupported node accepted")
+                assert nuke.thisGroup() is group
+            assert "PySide6" not in sys.modules
+        ''')
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(importlib.util.find_spec("PySide6"), "PySide6 required")
+    def test_node_control_panel(self):
+        result = run_python(r'''
+            import nuke
+            from PySide6.QtWidgets import QApplication, QDialog, QLineEdit
+            def panels():
+                return [w for w in QApplication.topLevelWidgets()
+                        if isinstance(w, QDialog) and w.isVisible()]
+            nuke.toNode("preferences")["dot_node_scale"].setValue(1)
+            for node, size in [(nuke.nodes.Read(), (80, 66)), (nuke.nodes.NoOp(), (80, 20)),
+                               (nuke.nodes.Dot(), (12, 12)), (nuke.nodes.Group(), (80, 30))]:
+                assert (node.screenWidth(), node.screenHeight()) == size
+            blur = nuke.nodes.Blur()
+            assert (blur.screenWidth(), blur.screenHeight()) == (80, 32)
+            blur["label"].setValue("one\ntwo")
+            assert blur.screenHeight() == 58
+            assert blur.showControlPanel() is None
+            dialog, = panels()
+            assert dialog.windowTitle() == blur.name() and not dialog.isModal()
+            blur.showControlPanel(forceFloat=True)
+            assert panels() == [dialog]
+            size = dialog.findChild(QLineEdit, "size")
+            size.setText("4 8")
+            size.editingFinished.emit()
+            assert blur["size"].value() == [4, 8]
+            blur["size"].setValue(6)
+            assert size.text() == "6", size.text()
+            dialog.close()
+            assert not panels()
+            blur.showControlPanel()
+            assert len(panels()) == 1
+            nuke.delete(blur)
+            assert not panels()
+        ''', mode="GUI")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_environment_builds(self):
         script = """
             import nuke, os

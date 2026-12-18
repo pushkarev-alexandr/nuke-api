@@ -116,6 +116,107 @@ class ReferenceBehavior(unittest.TestCase):
     def setUp(self):
         nuke.scriptClear()
 
+    def test_terminal_node_display(self):
+        for node in (nuke.root(), nuke.nodes.Read(), nuke.nodes.Blur(), nuke.nodes.Dot()):
+            self.assertEqual((node.screenWidth(), node.screenHeight()), (0, 0))
+            self.assertIsNone(node.showControlPanel())
+            self.assertIsNone(node.showControlPanel(forceFloat=True))
+        nuke.delete(node)
+        for method in (node.screenWidth, node.screenHeight, node.showControlPanel):
+            with self.assertRaises(ValueError):
+                method()
+
+    def test_script_read_text(self):
+        existing = nuke.nodes.NoOp(name="Plate")
+        existing.setSelected(True)
+        text = r'''# NK fragment
+version 15.1 v1
+Root {first_frame 1001 last_frame 1010}
+Read {
+ inputs 0
+ file "shot 01/plate.%04d.exr"
+ first 1001
+ last 1010
+ name Plate
+}
+set N1 [stack 0]
+Blur {size {3 7} name Soft label "two words" xpos -30 ypos 40}
+push $N1
+Merge2 {inputs 2 name Mix}
+Write {name Result selected true}
+'''
+        self.assertIsNone(nuke.scriptReadText(text))
+        plate, blur, merge, out = map(nuke.toNode, ("Plate1", "Soft", "Mix", "Result"))
+        self.assertEqual(nuke.root().firstFrame(), 1001)
+        self.assertEqual(plate["file"].value(), "shot 01/plate.%04d.exr")
+        self.assertEqual((plate["first"].value(), plate["last"].value()), (1001, 1010))
+        self.assertEqual(blur["size"].value(), [3.0, 7.0])
+        self.assertEqual(blur["label"].value(), "two words")
+        self.assertEqual((blur.xpos(), blur.ypos()), (-30, 40))
+        self.assertEqual(blur.input(0), plate)
+        self.assertEqual((merge.input(0), merge.input(1)), (plate, blur))
+        self.assertEqual(out.input(0), merge)
+        self.assertEqual(nuke.selectedNodes(), [out, existing])
+        nuke.scriptReadText("Blur {name After}")
+        self.assertEqual(nuke.toNode("After").input(0), out)
+
+    def test_script_group_and_mask(self):
+        nuke.scriptReadText("""
+Constant {name Mask}
+push 0
+Group {inputs 0 name Inner}
+ Constant {name Source}
+ Blur {name Filter}
+ Output {}
+end_group
+Merge2 {inputs 2+1 name Mix}
+""")
+        group = nuke.toNode("Inner")
+        self.assertEqual(nuke.thisGroup(), nuke.root())
+        self.assertEqual(group.output().input(0), group.node("Filter"))
+        self.assertEqual(group.node("Filter").input(0), group.node("Source"))
+        merge = nuke.toNode("Mix")
+        self.assertEqual([merge.input(i) for i in range(3)], [group, None, nuke.toNode("Mask")])
+
+    def test_node_paste(self):
+        source = nuke.nodes.Constant()
+        source.setXYpos(100, 300)
+        write = nuke.nodes.Write(inputs=[source])
+        source.setSelected(True)
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "paste nodes.nk"
+            path.write_text("""set cut_paste_input [stack 0]
+version 15.1 v1
+Root {first_frame 42}
+push $cut_paste_input
+Blur {name Soft size 8 xpos 35 ypos -22}
+NoOp {name End selected false xpos 45 ypos 30}
+""", encoding="utf-8")
+            end = nuke.nodePaste(path.as_posix())
+        blur = nuke.toNode("Soft")
+        self.assertEqual(end, nuke.toNode("End"))
+        self.assertEqual(nuke.selectedNodes(), [end, blur])
+        self.assertEqual(write.input(0), end)
+        self.assertEqual(end.input(0), blur)
+        self.assertEqual(blur.input(0), source)
+        self.assertEqual(blur["size"].value(), 8)
+        self.assertEqual((blur.xpos(), blur.ypos()), (100, 306))
+        self.assertEqual((end.xpos(), end.ypos()), (110, 358))
+        self.assertEqual(nuke.root().firstFrame(), 1)
+
+    def test_script_input_errors(self):
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "test.nk"
+            with self.assertRaisesRegex(RuntimeError, "couldn't read file"):
+                nuke.nodePaste(path.as_posix())
+            path.write_text("# empty graph\n", encoding="utf-8")
+            self.assertIsNone(nuke.nodePaste(path.as_posix()))
+        with self.assertRaisesRegex(RuntimeError, "missing close-brace"):
+            nuke.scriptReadText("Blur {")
+        for function in (nuke.scriptReadText, nuke.nodePaste):
+            with self.assertRaises(TypeError):
+                function(None)
+
     def test_plugin_paths(self):
         original = nuke.pluginPath()
         nuke.pluginPath().clear()
