@@ -266,6 +266,11 @@ class Knob:
         return self.setValue(text)
 
 
+class Link_Knob(Knob):
+    """Local value for a link whose target is inside an opaque gizmo."""
+    _class_id = 41
+
+
 class Tab_Knob(Knob):
     _class_id = 20
 

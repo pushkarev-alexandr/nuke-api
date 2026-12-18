@@ -870,10 +870,14 @@ def _next_name(base: str, parent: Group) -> str:
 def _new_node(node_class: str) -> Node:
     parent = thisGroup()
     from ._viewer import Viewer
-    node_type = {"Write": _Write, "Group": Group, "Viewer": Viewer}.get(node_class, Node)
-    base = {"Merge2": "Merge", "Shuffle2": "Shuffle"}.get(node_class, node_class)
-    node = node_type(node_class, _next_name(base, parent))
-    node._parent = parent
+    if node_class in profile.knobs:
+        node_type = {"Write": _Write, "Group": Group, "Viewer": Viewer}.get(node_class, Node)
+        base = {"Merge2": "Merge", "Shuffle2": "Shuffle"}.get(node_class, node_class)
+        node = node_type(node_class, _next_name(base, parent))
+        node._parent = parent
+    else:
+        from ._gizmo import load_gizmo
+        node = load_gizmo(node_class, parent)
     if node_class == "Input":
         used = {int(n["number"].value()) for n in parent.nodes() if n.Class() == "Input"}
         node["number"].setValue(next(i for i in range(len(used) + 1) if i not in used))
@@ -941,7 +945,7 @@ def createNode(node: str, knobs: str = "", inpanel: bool = True) -> Node: ...
 
 
 def createNode(node: str, knobs: str = "", inpanel: bool = True) -> Node:
-    if node not in profile.knobs or node == "Root":
+    if node == "Root":
         raise RuntimeError(f"{node}: Unknown command")
     from ._tcl import split_list
     words = split_list(knobs) if knobs else ()

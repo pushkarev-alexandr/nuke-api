@@ -55,11 +55,25 @@ def _records(text: str, *, script: bool = False) -> Iterator[list[str]]:
         raise RuntimeError("missing close-brace" if depth else "missing close-quote")
 
 
-def _user_knob(declaration: str) -> knobs.Knob | None:
+_USER_KNOBS = {
+    "1": knobs.String_Knob, "2": knobs.File_Knob, "3": knobs.Int_Knob,
+    "6": knobs.Boolean_Knob, "7": knobs.Double_Knob,
+}
+_GIZMO_KNOBS = {
+    **_USER_KNOBS,
+    "12": knobs.XY_Knob, "14": knobs.WH_Knob, "15": knobs.BBox_Knob,
+    "19": knobs.AColor_Knob, "20": knobs.Tab_Knob, "26": knobs.Text_Knob,
+    "41": knobs.Link_Knob, "43": knobs.Multiline_Eval_String_Knob,
+}
+
+
+def _user_knob(declaration: str, *, gizmo: bool = False) -> knobs.Knob | None:
     fields = next(_records(declaration), [])
     if len(fields) < 2:
         return None
     kind, name, *options = fields
+    if gizmo and not name:
+        return None
 
     def option(key: str, default: str) -> str:
         if key in options and options.index(key) + 1 < len(options):
@@ -68,8 +82,23 @@ def _user_knob(declaration: str) -> knobs.Knob | None:
 
     label = option("l", name)
     if kind == "4":
-        return knobs.Enumeration_Knob(name, label, next(_records(option("M", "")), []))
-    types = {"1": knobs.String_Knob, "2": knobs.File_Knob, "3": knobs.Int_Knob,
-             "6": knobs.Boolean_Knob, "7": knobs.Double_Knob}
-    cls = types.get(kind)
-    return cls(name, label) if cls else None
+        knob = knobs.Enumeration_Knob(name, label, next(_records(option("M", "")), []))
+    else:
+        cls = (_GIZMO_KNOBS if gizmo else _USER_KNOBS).get(kind)
+        if cls is None:
+            return None
+        knob = cls(name, label)
+    if gizmo:
+        knob.setTooltip(option("t", ""))
+        if isinstance(knob, knobs.Text_Knob):
+            knob.setValue(option("T", ""))
+        if isinstance(knob, knobs.Array_Knob):
+            # A label or tooltip may itself be "R".
+            fields = iter(options)
+            for key in fields:
+                if key in ("l", "t", "M"):
+                    next(fields, None)
+                elif key == "R":
+                    knob.setRange(float(next(fields, "")), float(next(fields, "")))
+                    break
+    return knob

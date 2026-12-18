@@ -104,9 +104,20 @@ def pluginExists(name: str, /) -> bool:
     """Remember successful lookups for plugins() without loading any code."""
     if not isinstance(name, str):
         raise TypeError("Plug-in name must be a string")
+    return _find_plugin(name) is not None
+
+
+def gizmo_path(name: str) -> Path | None:
+    # A node class is a bare name, never a path supplied by a script.
+    if not name or any(ch in name for ch in "/\\:\0") or name in _runtime.knobs:
+        return None
+    return _find_plugin(name + ".gizmo")
+
+
+def _find_plugin(name: str) -> Path | None:
     directory, leaf = os.path.split(name)
     if not leaf:
-        return False
+        return None
     suffixes = ("",) if "." in leaf else ("." + PLUGIN_EXT, ".py", ".tcl", ".gizmo")
     for root in ([directory] if directory else _paths):
         for suffix in suffixes:
@@ -121,8 +132,8 @@ def pluginExists(name: str, /) -> bool:
                 except OSError:
                     continue
             _found.add(path)
-            return True
-    return False
+            return Path(path)
+    return None
 
 
 def _available() -> Iterator[str]:

@@ -299,6 +299,52 @@ NoOp {name End selected false xpos 45 ypos 30}
             self.assertEqual(nuke.pluginPath()[-1], a + "/extra")
             self.assertNotIn(a + "/extra", sys.path)
 
+    def test_gizmo_creation(self):
+        with TemporaryDirectory(prefix="gizmo tools ") as temp:
+            path = Path(temp) / "ParityGizmo.gizmo"
+            path.write_text("""version 15.1 v1
+Gizmo {
+ inputs 1
+ addUserKnob {20 User}
+ addUserKnob {7 amount l Amount R 0 5}
+ amount 0.25
+ addUserKnob {4 mode l Mode M {First "Second choice"}}
+ mode "Second choice"
+ addUserKnob {6 enabled}
+ enabled true
+ addUserKnob {1 tag}
+ tag "test value"
+}
+Input {inputs 0}
+Output {}
+end_group
+""", encoding="utf-8")
+            nuke.pluginAddPath(path.parent.as_posix(), addToSysPath=False)
+            source = nuke.createNode("Read", inpanel=False)
+            downstream = nuke.nodes.NoOp(inputs=[source])
+            first = nuke.createNode("ParityGizmo", "amount 1.5", inpanel=False)
+            self.assertIsInstance(first, nuke.Gizmo)
+            self.assertIsInstance(first, nuke.Group)
+            self.assertEqual((first.Class(), first.name()), ("ParityGizmo", "ParityGizmo1"))
+            self.assertEqual((first.minInputs(), first.maxInputs()), (1, 1))
+            self.assertIs(first.input(0), source)
+            self.assertIs(downstream.input(0), first)
+            self.assertEqual(first["amount"].value(), 1.5)
+            self.assertEqual(first["amount"].maximum(), 5)
+            self.assertEqual(first["mode"].value(), "Second choice")
+            self.assertTrue(first["enabled"].value())
+            self.assertEqual(first["tag"].value(), "test value")
+            second = nuke.nodes.ParityGizmo(inputs=[source], disable=True)
+            self.assertEqual(second.name(), "ParityGizmo2")
+            self.assertTrue(second["disable"].value())
+            self.assertIs(second.input(0), source)
+            self.assertEqual(second.knob("amount").value(), 0.25)
+            self.assertEqual(nuke.selectedNodes(), [first])
+            self.assertCountEqual(nuke.allNodes("ParityGizmo"), [first, second])
+            nuke.tcl("knob", "ParityGizmo2.amount", "2")
+            self.assertEqual(second["amount"].value(), 2)
+            self.assertEqual(first["amount"].value(), 1.5)
+
     def test_plugin_discovery(self):
         self.assertEqual((nuke.ALL, nuke.NODIR, nuke.REGISTERED, nuke.NOREADERWRITER), (1, 2, 4, 8))
         with TemporaryDirectory(prefix="plugin files ") as temp:

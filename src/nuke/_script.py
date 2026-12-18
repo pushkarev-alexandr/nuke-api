@@ -13,7 +13,7 @@ from ._nk import _records, _user_knob
 from ._tcl import split_list
 
 
-def _configure(node: Node, words: tuple[str, ...]) -> tuple[int, bool]:
+def _configure(node: Node, words: tuple[str, ...], *, gizmo: bool = False) -> tuple[int, bool]:
     count = 0 if node.Class() in ("Read", "Constant", "Input", "Root") else 1
     has_mask = False
     for i in range(0, len(words), 2):
@@ -28,10 +28,13 @@ def _configure(node: Node, words: tuple[str, ...]) -> tuple[int, bool]:
             has_mask = "+" in value
             if count > 10000:
                 raise RuntimeError("Too many inputs")
+        elif gizmo and key == "selected":
+            # Selection belongs to the creation API, not the saved template.
+            continue
         elif key == "name":
             node.setName(value)
         elif key == "addUserKnob":
-            custom = _user_knob(value)
+            custom = _user_knob(value, gizmo=gizmo)
             if custom is not None and node.knob(custom.name()) is None:
                 node.addKnob(custom)
         else:

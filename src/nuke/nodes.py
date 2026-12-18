@@ -3,6 +3,17 @@ from typing import Any, cast
 
 from ._graph import Node, _make_node
 from ._graph import Group as _Group
+from ._plugins import gizmo_path as _gizmo_path
+
+
+def __getattr__(name: str):
+    if name.startswith("__") or _gizmo_path(name) is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+    def factory(**knobs: Any) -> Node:
+        return _make_node(name, **knobs)
+
+    return factory
 
 
 def Read(**knobs: Any) -> Node:

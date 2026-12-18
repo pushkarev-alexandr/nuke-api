@@ -68,13 +68,14 @@ from ._knobs import (
     Disable_Knob as Disable_Knob, Double_Knob as Double_Knob,
     EditableEnumeration_Knob as EditableEnumeration_Knob,
     Enumeration_Knob as Enumeration_Knob, EvalString_Knob as EvalString_Knob,
-    File_Knob as File_Knob, Int_Knob as Int_Knob, Knob as Knob,
+    File_Knob as File_Knob, Int_Knob as Int_Knob, Knob as Knob, Link_Knob as Link_Knob,
     Multiline_Eval_String_Knob as Multiline_Eval_String_Knob,
     String_Knob as String_Knob, Unsigned_Knob as Unsigned_Knob,
     Vec2_Knob as Vec2_Knob, WH_Knob as WH_Knob,
 )
 from ._tcl import tcl as tcl
 from ._script import nodePaste as nodePaste, scriptReadText as scriptReadText
+from ._gizmo import Gizmo as Gizmo
 from ._plugins import (
     ALL as ALL, NODIR as NODIR, REGISTERED as REGISTERED, NOREADERWRITER as NOREADERWRITER,
     PLUGIN_EXT as PLUGIN_EXT, pluginPath as pluginPath, pluginAddPath as pluginAddPath,

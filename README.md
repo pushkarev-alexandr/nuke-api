@@ -428,10 +428,39 @@ the same search state. Tcl path changes leave `sys.path` alone.
 `.py`, `.tcl` and `.gizmo` for a bare name. By default, `plugins()` lists
 files found by successful lookups. `ALL` scans directory entries without
 recursion, `NODIR` returns unique names, `NOREADERWRITER` filters reader
-and writer filenames, and `REGISTERED` includes the node classes supported
-by the offline graph. Menu icons resolve in search order when assigned.
-Discovery does not run `init.py` or `menu.py`, load native libraries or
-create node classes from gizmos.
+and writer filenames, and `REGISTERED` includes the built-in node classes
+supported by the offline graph. Menu icons resolve in search order when
+assigned. Discovery does not run `init.py` or `menu.py` or load native libraries.
+
+### Creating gizmos
+
+Both creation APIs look for the first matching `.gizmo` file in
+`pluginPath()` when the class is absent from the built-in profile.
+For example, given `StudioSoft.gizmo` with a numeric `amount` knob,
+
+```python
+import nuke
+
+nuke.pluginAddPath("./studio/gizmos", addToSysPath=False)
+source = nuke.createNode("Read", inpanel=False)
+soft = nuke.createNode("StudioSoft", "amount 0.5", inpanel=False)
+other = nuke.nodes.StudioSoft(inputs=[source], amount=0.25)
+assert soft.input(0) is source
+assert nuke.selectedNode() is soft
+```
+
+Only the header is interpreted. A `Gizmo` header creates a `nuke.Gizmo`
+(a subclass of `nuke.Group`) whose `Class()` is the filename stem. A
+`Group` header keeps the class `Group`. Each instance has its own knob
+values. Supported user knobs include strings, files, integers, doubles,
+booleans, menus, XY, WH, bounding boxes, RGBA colors, tabs and text.
+Linked controls (type 41) are local `Link_Knob` placeholders. Unsupported
+knob types are skipped. Loading does not run embedded Python or Tcl.
+
+The offline graph uses the header's `inputs` count (default 1), which can
+differ from the number of internal Input nodes in Nuke. The internal graph
+is skipped, so `nodes()` starts empty and image properties pass through
+from input 0. Loading gizmo instances from `.nk` scripts is outside this scope.
 
 ## Menus
 
