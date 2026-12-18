@@ -1,4 +1,11 @@
 {
+  "common": {
+    "tile_color": {
+      "type": "ColorChip_Knob",
+      "label": "Color",
+      "default": 0
+    }
+  },
   "Viewer": {
     "name": {
       "type": "String_Knob",

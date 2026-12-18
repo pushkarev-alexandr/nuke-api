@@ -73,6 +73,12 @@ class EnvironmentTests(unittest.TestCase):
             assert dialog.windowTitle() == blur.name() and not dialog.isModal()
             blur.showControlPanel(forceFloat=True)
             assert panels() == [dialog]
+            color = dialog.findChild(QLineEdit, "tile_color")
+            color.setText("0xff1122ff")
+            color.editingFinished.emit()
+            assert blur["tile_color"].value() == 0xff1122ff
+            blur["tile_color"].setValue(0x12345600)
+            assert color.text() == "0x12345600"
             size = dialog.findChild(QLineEdit, "size")
             size.setText("4 8")
             size.editingFinished.emit()

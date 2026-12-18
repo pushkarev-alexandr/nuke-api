@@ -11,7 +11,7 @@ from pathlib import PurePath
 from typing import TYPE_CHECKING, Any
 
 from ._animation import AnimationCurve
-from ._runtime import legacy_array_api, major
+from ._runtime import legacy_array_api, legacy_tile_colors, major
 
 if TYPE_CHECKING:
     from ._graph import Node
@@ -1175,20 +1175,29 @@ class ColorChip_Knob(Unsigned_Knob):
     _class_id = 40
 
     def value(self) -> int:
-        return int(self.getValue())
+        return int(self.getValue()) & 0xFFFFFFFF
 
     def setValue(self, value: int, /) -> bool:  # pyright: ignore[reportIncompatibleMethodOverride]
-        return super().setValue(operator.index(value))
+        return super().setValue(operator.index(value) & 0xFFFFFFFF)
 
     def fromScript(self, text: str) -> bool:
         if text.startswith(("{", "(")):
             return super().fromScript(text)
-        return super().fromScript(str(int(text, 0)))
+        value = int(text, 0)
+        if self.name() == "tile_color":
+            # NK and factory arguments accept legacy palette indices.
+            # Direct setValue() always takes a packed unsigned color.
+            if value >= 0:
+                value &= 0xFFFFFFFF
+            if 0 < value < len(legacy_tile_colors) and value != self.getValue():
+                value = legacy_tile_colors[value]
+        return super().fromScript(str(value))
 
     def toScript(self) -> str:
         if self._curves or self._views:
             return super().toScript()
-        return hex(self.value()) if self.value() else "0"
+        value = self.value()
+        return hex(value) if value >= 10 else str(value)
 
 
 class Enumeration_Knob(Unsigned_Knob):

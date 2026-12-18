@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Literal, overload
 
 if TYPE_CHECKING:
     from ._viewer import Viewer
-    from .nodes import _BlurNode, _ReadNode, _WriteNode
+    from .nodes import _BlurNode, _DAGNode, _OtherClass, _ReadNode, _WriteNode
 
 from . import _knobs as knobs
 from . import _runtime as profile
@@ -891,7 +891,9 @@ def _make_node(node_class: str, inputs=(), *, _user_create=False, **options: Any
             knob = node.knob(key)
             if knob is None:
                 raise LookupError(f"knob {key} cannot be found.")
-            if isinstance(knob, knobs.Vec2_Knob) and isinstance(value, str):
+            if isinstance(knob, knobs.ColorChip_Knob):
+                knob.fromScript(str(value))
+            elif isinstance(knob, knobs.Vec2_Knob) and isinstance(value, str):
                 knob.fromScript(value)
             else:
                 knob.setValue(value)
@@ -928,6 +930,10 @@ def createNode(node: Literal["Blur"], knobs: str = "", inpanel: bool = True) -> 
 
 @overload
 def createNode(node: Literal["Group"], knobs: str = "", inpanel: bool = True) -> Group: ...
+
+
+@overload
+def createNode(node: _OtherClass, knobs: str = "", inpanel: bool = True) -> _DAGNode: ...
 
 
 @overload

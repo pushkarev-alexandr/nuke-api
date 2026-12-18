@@ -231,6 +231,28 @@ in Nuke. On PySide6 profiles, `node.showControlPanel(forceFloat=False)`
 opens a modeless editor for the node's knobs. Both values of `forceFloat`
 use a floating dialog. Repeated calls bring the existing editor forward.
 
+### Node tile color
+
+Every supported DAG node has a `tile_color` knob of type `nuke.ColorChip_Knob`.
+The default value `0` uses the node class color. Set a packed 32-bit integer
+to override it. The offline graph stores the color without drawing a DAG.
+
+```python
+import nuke
+
+blur = nuke.nodes.Blur(tile_color=0xFF8833FF)
+color = blur["tile_color"]
+assert color.value() == 0xFF8833FF
+color.setValue(0x336699FF)
+assert nuke.tcl("value", blur.name() + ".tile_color") == "0x336699ff"
+color.setValue(0)
+```
+
+`setValue()` writes the integer directly. Factory arguments, `createNode()`,
+and NK import also accept hexadecimal strings and interpret small values
+as legacy palette indices, as in Nuke. For example, `tile_color 1` in an
+NK file sets the color to `0xff000000`.
+
 `firstFrame()`, `lastFrame()` and `frameRange()` expose the output range.
 For example, a Reformat follows its Read input, including Read start-at and
 offset modes. `pixelAspect()` returns the aspect of the offline output format.

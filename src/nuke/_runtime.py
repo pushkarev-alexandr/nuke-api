@@ -58,6 +58,8 @@ version_phase_number: int = _build.get("phase_number", 0)
 live_file_frame: bool = _schema["live_file_frame"]
 legacy_array_api: bool = _schema["legacy_array_api"]
 knobs = _data("knobs.json")
+_common_knobs = knobs.pop("common")
+legacy_tile_colors = tuple(int(color, 16) for color in _data("tile-colors.json")["legacy"])
 graph_nodes = _data("graph-nodes.json")
 formats = _data("formats.json")
 for _class, _spec in graph_nodes.items():
@@ -65,6 +67,9 @@ for _class, _spec in graph_nodes.items():
     knobs[_class].update(_spec["knobs"])
     if major >= 17 and "filter17" in _spec:
         knobs[_class]["filter"] = _spec["filter17"]
+for _class, _spec in knobs.items():
+    if _class != "Root":
+        _spec.update(_common_knobs)
 for _node_class, _overrides in _schema["overrides"].items():
     knobs[_node_class].update(_overrides)
 colors = _data(_schema["colors"])

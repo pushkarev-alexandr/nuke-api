@@ -116,6 +116,61 @@ class ReferenceBehavior(unittest.TestCase):
     def setUp(self):
         nuke.scriptClear()
 
+    def test_tile_color(self):
+        self.assertIsNone(nuke.root().knob("tile_color"))
+        self.assertIsNone(nuke.toNode("preferences").knob("tile_color"))
+        for cls in ("Read", "Write", "Blur", "Viewer", "Reformat", "Merge2", "Switch",
+                    "Dot", "NoOp", "Constant", "Transform", "Crop", "Grade", "Shuffle2",
+                    "Copy", "Premult", "Unpremult", "Group", "Input", "Output"):
+            with self.subTest(cls=cls):
+                node = getattr(nuke.nodes, cls)()
+                color = node["tile_color"]
+                self.assertIsInstance(color, nuke.ColorChip_Knob)
+                self.assertEqual(color.label(), "Color")
+                self.assertEqual(color.value(), 0)
+                self.assertFalse(color.notDefault())
+                self.assertTrue(color.setValue(0xFF1234FF))
+                self.assertFalse(color.setValue(0xFF1234FF))
+                self.assertEqual(node.knob("tile_color").value(), 0xFF1234FF)
+                self.assertEqual(color.toScript(), "0xff1234ff")
+                self.assertTrue(color.notDefault())
+                color.setValue(0)
+                self.assertFalse(color.notDefault())
+
+    def test_tile_color_script_and_tcl(self):
+        node = nuke.nodes.NoOp(tile_color=0xFF1122FF)
+        color = node["tile_color"]
+        path = node.name() + ".tile_color"
+        self.assertEqual(nuke.tcl("value", path), "0xff1122ff")
+        nuke.tcl("knob", path, "0x33445500")
+        self.assertEqual(color.value(), 0x33445500)
+        color.setValue(-1)
+        self.assertEqual(color.value(), 0xFFFFFFFF)
+        color.setValue(1)
+        self.assertEqual(color.toScript(), "1")
+        with self.assertRaises(TypeError):
+            color.setValue("0x112233ff")
+        blur = nuke.createNode("Blur", "tile_color 0xabcdef00", False)
+        self.assertEqual(blur["tile_color"].value(), 0xABCDEF00)
+        nuke.scriptReadText("Dot {name ColoredDot tile_color 0xffcc00ff}")
+        self.assertEqual(nuke.toNode("ColoredDot")["tile_color"].value(), 0xFFCC00FF)
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "color.nk"
+            path.write_text("Grade {tile_color 4294967295}\n", encoding="utf-8")
+            grade = nuke.nodePaste(path.as_posix())
+            self.assertEqual(grade["tile_color"].value(), 0xFFFFFFFF)
+
+    def test_tile_color_palette(self):
+        self.assertEqual(nuke.nodes.NoOp(tile_color=1)["tile_color"].value(), 0xFF000000)
+        color = nuke.nodes.Blur()["tile_color"]
+        palette = []
+        for index in range(256):
+            color.setValue(0)
+            color.fromScript(hex(index))
+            palette.append(color.value())
+        self.assertEqual(hashlib.sha256(str(palette).encode()).hexdigest(),
+                         "579db48e4081bb1d8850ef488195247bcbde19203fe8e36588cce30bf91bcb5d")
+
     def test_terminal_node_display(self):
         for node in (nuke.root(), nuke.nodes.Read(), nuke.nodes.Blur(), nuke.nodes.Dot()):
             self.assertEqual((node.screenWidth(), node.screenHeight()), (0, 0))
