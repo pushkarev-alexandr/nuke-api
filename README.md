@@ -449,10 +449,16 @@ assert soft.input(0) is source
 assert nuke.selectedNode() is soft
 ```
 
+Both `nuke.createNode("StudioSoft.gizmo")` and
+`getattr(nuke.nodes, "StudioSoft.gizmo")()` accept the filename.
+For a `Gizmo` header, `Class()` preserves the requested spelling, including
+the optional `.gizmo` suffix. Both spellings share the same sequence of
+default node names (`StudioSoft1`, `StudioSoft2`, ...).
+
 Only the header is interpreted. A `Gizmo` header creates a `nuke.Gizmo`
-(a subclass of `nuke.Group`) whose `Class()` is the filename stem. A
-`Group` header keeps the class `Group`. Each instance has its own knob
-values. Supported user knobs include strings, files, integers, doubles,
+(a subclass of `nuke.Group`). A `Group` header keeps the class `Group`.
+Each instance has its own knob values. Supported user knobs include
+strings, files, integers, doubles,
 booleans, menus, XY, WH, bounding boxes, RGBA colors, tabs and text.
 Linked controls (type 41) are local `Link_Knob` placeholders. Unsupported
 knob types are skipped. Loading does not run embedded Python or Tcl.

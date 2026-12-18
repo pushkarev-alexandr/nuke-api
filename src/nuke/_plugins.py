@@ -108,10 +108,10 @@ def pluginExists(name: str, /) -> bool:
 
 
 def gizmo_path(name: str) -> Path | None:
-    # A node class is a bare name, never a path supplied by a script.
+    # Accept a class name or filename, never a path supplied by a script.
     if not name or any(ch in name for ch in "/\\:\0") or name in _runtime.knobs:
         return None
-    return _find_plugin(name + ".gizmo")
+    return _find_plugin(name if name.endswith(".gizmo") else name + ".gizmo")
 
 
 def _find_plugin(name: str) -> Path | None:

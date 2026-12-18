@@ -345,6 +345,33 @@ end_group
             self.assertEqual(second["amount"].value(), 2)
             self.assertEqual(first["amount"].value(), 1.5)
 
+    def test_gizmo_filename(self):
+        with TemporaryDirectory(prefix="gizmo tools ") as temp:
+            path = Path(temp) / "ParitySoft.gizmo"
+            path.write_text("""Gizmo {
+ inputs 1
+ addUserKnob {20 User}
+ addUserKnob {7 amount}
+ amount 0.25
+}
+Input {inputs 0}
+Output {}
+end_group
+""", encoding="utf-8")
+            nuke.pluginAddPath(path.parent.as_posix(), addToSysPath=False)
+            first = nuke.createNode("ParitySoft.gizmo", inpanel=False)
+            second = nuke.createNode("ParitySoft", inpanel=False)
+            third = getattr(nuke.nodes, "ParitySoft.gizmo")(amount=0.5)
+            self.assertIsInstance(first, nuke.Gizmo)
+            self.assertEqual((first.Class(), first.name()), ("ParitySoft.gizmo", "ParitySoft1"))
+            self.assertEqual((second.Class(), second.name()), ("ParitySoft", "ParitySoft2"))
+            self.assertEqual((third.Class(), third.name()), ("ParitySoft.gizmo", "ParitySoft3"))
+            self.assertEqual((first["amount"].value(), third["amount"].value()), (0.25, 0.5))
+            self.assertIs(second.input(0), first)
+            self.assertEqual(nuke.selectedNodes(), [second])
+            self.assertCountEqual(nuke.allNodes("ParitySoft.gizmo"), [first, third])
+            self.assertEqual(nuke.allNodes("ParitySoft"), [second])
+
     def test_plugin_discovery(self):
         self.assertEqual((nuke.ALL, nuke.NODIR, nuke.REGISTERED, nuke.NOREADERWRITER), (1, 2, 4, 8))
         with TemporaryDirectory(prefix="plugin files ") as temp:

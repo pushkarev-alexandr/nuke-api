@@ -42,7 +42,7 @@ def load_gizmo(node_class: str, parent: Group) -> Group:
             if command == "Group":
                 node = _ExternalGroup("Group", _next_name("Group", parent))
             else:
-                node = Gizmo(node_class, _next_name(node_class, parent))
+                node = Gizmo(node_class, _next_name(path.stem, parent))
             node._parent = parent
             node._callbacks_enabled = False
             node._input_count, _ = _configure(node, split_list(args[0]), gizmo=True)
